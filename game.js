@@ -1,8 +1,102 @@
 const board=document.querySelector('canvas'), ctx=board.getContext('2d')
 const modes=[...document.querySelectorAll('nav button')]
 const art=[['🔵','⭐','💎','🫧','🪙','🪐'],['🥤','🎩','🐚','🧺','🎁','🏆']]
-let data={wins:0,tokens:0,open:[1,1],stars:{},loss:{}}
-try{data=JSON.parse(localStorage.karata1||'null')||data}catch{}
+const freshPlayer=()=>({wins:0,tokens:0,open:[1,1],stars:{},loss:{}})
+let roster=['Player 1'],active=0,run=null,deadline=0
+const players=[]
+const storageKey=i=>i?'karataPlayer'+i:'karata1'
+try{
+ const saved=JSON.parse(localStorage.karataRoster||'null')
+ if(saved?.names?.length){roster=saved.names;active=saved.active}
+ roster.forEach((_,i)=>players[i]=JSON.parse(localStorage[storageKey(i)]||'null')||freshPlayer())
+}catch{}
+let data=players[active]||freshPlayer()
+function switchPlayer(i){
+ save()
+ active=i
+ data=players[i]||freshPlayer()
+ soundtrack()
+ lobby()
+}
+function profileMenu(){
+ const select=ui('player')
+ select.replaceChildren()
+ roster.forEach((name,i)=>{
+  const item=document.createElement('option')
+  item.value=i;item.textContent=name;select.append(item)
+ })
+ select.value=active
+ select.onchange=()=>switchPlayer(Number(select.value))
+ const share=ui('shareScore')
+ share.hidden=!data.survival
+ const link=window.location?.protocol==='https:'?' '+window.location.href.split(/[?#]/)[0]:''
+ share.href='https://wa.me/?text='+encodeURIComponent('I scored '+(data.survival||0)+' in Karata Survival. Can you beat my score?'+link)
+ const list=ui('ranking')
+ list.replaceChildren()
+ roster.map((name,i)=>({name,score:players[i]?.survival||0}))
+  .sort((a,b)=>b.score-a.score).forEach(({name,score})=>{
+   const entry=document.createElement('li')
+   entry.textContent=name+' · '+score+' pts'
+   list.append(entry)
+  })
+ ui('survivalLabel').textContent='One life · Best '+(data.survival||0)+' pts'
+ ui('playerEdit').hidden=true
+ ui('playerName').value=''
+ ui('playerError').textContent=''
+}
+function editProfile(add){
+ const field=ui('playerName'),name=field.value.trim().slice(0,18)
+ if(!name||roster.some((n,i)=>(add||i!==active)&&n.toLowerCase()===name.toLowerCase())){
+  ui('playerError').textContent='Choose a unique player name.'
+  return
+ }
+ if(add){roster.push(name);switchPlayer(roster.length-1)}
+ else {roster[active]=name;lobby()}
+}
+function startRun(){
+ enter(0)
+ run={round:1,score:0}
+ survivalRound()
+}
+function survivalRound(){
+ load(0,Math.min(59,(run.round-1)*3))
+ practice.hidden=true
+ wallet.textContent='Survival · '+run.score+' pts'
+ ui('note').textContent='Survival · Round '+run.round+' · '+run.score+' pts'
+ message.textContent='Track '+count+'. You have 8 seconds to pick and confirm. One miss ends the run.'
+ action('Start round '+run.round,()=>start(false))
+}
+function timedPick(){
+ deadline=window.performance.now()+8000
+ function countdown(){
+  if(!run||phase!=='pick')return
+  const left=deadline-window.performance.now()
+  if(left<=0){endRound(false,true);return}
+  const label='Pick '+count+' and confirm · '+Math.ceil(left/1000)+'s'
+  if(message.textContent!==label)message.textContent=label
+  frameId=requestAnimationFrame(countdown)
+ }
+ countdown()
+}
+function endRound(win,expired=false){
+ cancelAnimationFrame(frameId)
+ phase='result';draw()
+ feedback(win?'win':'miss')
+ if(win){
+  const points=100+Math.max(0,Math.ceil((deadline-window.performance.now())/100))*2+10*(run.round-1)
+  run.score+=points
+  data.survival=Math.max(data.survival||0,run.score)
+  save()
+  wallet.textContent='Survival · '+run.score+' pts'
+  message.textContent='Round cleared! +'+points+' pts · Total '+run.score
+  message.classList.add('win')
+  action('Next round',()=>{run.round++;survivalRound()})
+ }else{
+  message.textContent=(expired?'Time’s up! ':'Run over! ')+run.score+' pts · Best '+(data.survival||0)
+  action('New run',startRun)
+ }
+ option('Back home',lobby)
+}
 const ui=id=>document.querySelector('#'+id)
 const names=['Track the Balls','Follow the Gold']
 const settings=['Sound','Music','Haptics']
@@ -57,11 +151,13 @@ function theme(){
  document.body.dataset.theme=data.theme||0
 }
 function lobby(){
+ run=null
+ ui('navPanel').hidden=false
  if(frameId)cancelAnimationFrame(frameId)
  phase='home';paused=false
  ui('lobby').hidden=false;ui('play').hidden=true
  ui('homeBtn').textContent='KARATA'
- save();theme()
+ save();theme();profileMenu()
  ui('stats').textContent='Win streak '+(data.streak||0)+'  ·  Best '+(data.best||0)
  ;['ballLabel','goldLabel'].forEach((id,i)=>ui(id).textContent='Continue · Level '+data.open[i]+' of 60')
  const day=dayNumber(),done=data.day===day
@@ -87,12 +183,21 @@ function lobby(){
  })
 }
 function enter(i){
+ run=null
  ui('lobby').hidden=true;ui('play').hidden=false
  ui('homeBtn').textContent='‹ HOME'
  feedback('tap')
  if(data.Music&&!musicTimer)soundtrack()
  load(i,data.open[i]-1)
 }
+ui('manage').onclick=()=>{
+ const edit=ui('playerEdit')
+ edit.hidden=!edit.hidden
+ if(!edit.hidden)ui('playerName').focus()
+}
+ui('addPlayer').onclick=()=>editProfile(true)
+ui('rename').onclick=()=>editProfile(false)
+ui('survive').onclick=startRun
 ui('ballMode').onclick=()=>enter(0)
 ui('goldMode').onclick=()=>enter(1)
 ui('homeBtn').onclick=lobby
@@ -128,7 +233,11 @@ function artPiece(p,r,gold){
 }
 
 function save(){
- try{localStorage.karata1=JSON.stringify(data)}catch{note.textContent='Progress available for this session only'}
+ players[active]=data
+ try{
+  localStorage[storageKey(active)]=JSON.stringify(data)
+  localStorage.karataRoster=JSON.stringify({names:roster,active})
+ }catch{note.textContent='Progress available for this session only'}
  wallet.textContent=Object.keys(data.stars).length+' ★ · '+data.wins*100+' pts   •   ◉ '+data.tokens
 }
 let mode=0,level=0,key,n,cols,count,slots,targets,picks,phase,icon
@@ -158,10 +267,11 @@ function renderLevels(first){
 }
 function load(m,l,showResult=false){
  message.classList.remove('win')
+ ui('navPanel').hidden=!!run
  mode=m;level=l;key=m+'-'+l
  if(!showResult)phase='ready'
  const day=dayNumber()
- ui('note').textContent=m===day%2&&data.day!==day?'Daily challenge · Win for 100 pts and 3 tokens':'v5 · Every win earns 100 points and 1 token'
+ ui('note').textContent=m===day%2&&data.day!==day?'Daily challenge · Win for 100 pts and 3 tokens':'v6 · Every win earns 100 points and 1 token'
  save()
  wallet.classList.remove('earned')
  secondary.hidden=true
@@ -361,12 +471,13 @@ function start(slow){
  const steps=Math.round(seconds[level]*(1.2+level*.034)),duration=seconds[level]*1000/steps*(slow?1.6:1)
  let elapsed=0,last=null,step=0,path=[]
  phase='show';message.textContent='Remember the gold rings';draw()
- option('Cancel round',()=>{cancelAnimationFrame(frameId);load(mode,level)})
+ if(run)option('End run',lobby)
+ else option('Cancel round',()=>{cancelAnimationFrame(frameId);load(mode,level)})
  function resume(){
   paused=false;last=null;if(phase==='show')message.textContent='Remember the gold rings';mode?action('Pause',pauseRound):action('Track the targets',null);frameId=requestAnimationFrame(frame)
  }
  function pick(){
-  phase='pick';message.textContent='Choose '+count+'. Tap again to deselect.';action('Confirm',null);draw()
+  phase='pick';message.textContent='Choose '+count+'. Tap again to deselect.';action('Confirm',null);draw();if(run)timedPick()
  }
  let simulated=0,shownSeconds=-1
  function frame(now){
@@ -374,7 +485,7 @@ function start(slow){
   if(phase==='show'&&elapsed>=2000){phase='move';elapsed=0}
   if(phase==='move'){
    if(!mode){
-    const total=seconds[level],time=Math.min(total,elapsed/(slow?1600:1000))
+    const total=run?Math.min(14,5+Math.floor(run.round/3)):seconds[level],time=Math.min(total,elapsed/(slow?1600:1000))
     const delta=time-simulated,parts=Math.ceil(delta*120)
     for(let k=0;k<parts;k++)advance(delta/parts,random)
     simulated=time
@@ -432,6 +543,10 @@ board.onclick=e=>{
 }
 function finish(){
  if(phase!=='pick'||picks.length!==count)return
+ if(run){
+  const expired=window.performance.now()>=deadline
+  return endRound(!expired&&picks.every(id=>targets.includes(id)),expired)
+ }
  phase='result';draw()
  const hits=picks.filter(id=>targets.includes(id)).length
  const win=hits===count,first=!data.stars[key]

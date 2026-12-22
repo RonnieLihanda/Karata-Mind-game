@@ -16,3 +16,6 @@ Use the level range menu to browse six levels at a time. Track the Balls scales 
 
 ## Version 5
 Open play-v5.html for a standalone copy, or index.html alongside game.js. Existing karata1 saves continue on the same browser and origin. The daily challenge alternates modes at local midnight. The first qualifying win adds two tokens. Practice and cancelled games do not affect the streak. Sunset and Amethyst unlock at three and ten distinct stars. Music, effects and vibration are opt-in. Haptics require browser support.
+
+## Version 6
+Open play-v6.html to play offline. Players share a local ranking, with separate saves per browser origin. Player 1 inherits the original save. Survival gives one life and eight seconds to confirm each pick. A clear earns 100 points, 10 extra per prior round, and 2 per remaining tenth of a second rounded up. Scores are saved after each clear. Survival leaves regular progression untouched. The WhatsApp draft includes the local best and, on HTTPS, the game URL. No scores are uploaded automatically.

@@ -85,5 +85,29 @@ record(false)
 if(data.streak||data.best!==121)throw Error('streak')
 data.day--
 if(!record(true)||data.tokens!==6)throw Error('daily reset')
+lobby()
+const primary=data
+ui('playerName').value='Guest '+window.width
+editProfile(true)
+if(data.wins||data.tokens||active===0)throw Error('profile isolation')
+let clock=0
+window.performance={now:()=>clock}
+function advanceRun(){
+ go.click()
+ for(let t=0;t<20000&&phase!=='pick';t+=60)cb(t)
+ if(phase!=='pick')throw Error('run never reached pick')
+}
+startRun();advanceRun()
+clock=2000;picks=targets.slice();finish()
+if(run.score!==220||data.survival!==220||data.tokens||data.wins)throw Error('score')
+go.click();advanceRun()
+clock=10100;cb()
+if(phase!=='result'||run.score!==220)throw Error('timeout')
+go.click();advanceRun();picks=[slots.find(x=>!targets.includes(x))];finish()
+if(run.score||data.survival!==220)throw Error('wrong answer')
+lobby()
+if(!ui('shareScore').href.includes('220'))throw Error('challenge')
+switchPlayer(0)
+if(data!==primary||data.survival||data.wins!==120)throw Error('profile restore')
 console.log(window.width,wallet.textContent,localStorage.karata1.length)}
 `,{window,localStorage,document,console,wallet,levels,go,message,bar,practice,secondary})
