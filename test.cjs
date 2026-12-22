@@ -5,7 +5,9 @@ globalThis.width=230
 const document={querySelector:element,querySelectorAll:()=>[element(),element()],createElement:element,addEventListener(){}}
 for(let name of ['wallet','levels','go','message','bar','practice','secondary'])globalThis[name]=element()
 const source=require('node:fs').readFileSync(__dirname+'/game.js','utf8')
-require('node:vm').runInNewContext(source+`;for(window.width of [230,341,366]){data={wins:0,tokens:0,open:[1,1],stars:{},loss:{}};load(0,0);
+require('node:vm').runInNewContext(source+`;for(window.width of [230,341,366]){data={wins:0,tokens:0,open:[1,1],stars:{},loss:{}};load(1,0);
+let seed=window.width
+Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
 let cb
 globalThis.requestAnimationFrame=f=>{cb=f;return 1}
 const paint=draw
@@ -17,10 +19,22 @@ go.click();secondary.click()
 if(phase!=='ready'||cb||JSON.stringify(data)!==initial)throw Error('cancel')
 function play(hit,slow=false){
  start(slow)
- draw=()=>{}
+ if(!mode&&!go.disabled)throw Error('marble pause enabled')
+ let previous
+ draw=()=>{
+  if(mode||phase!=='move')return
+  const r=radius()
+  balls.forEach(({x,y},i)=>{
+   if(!(Math.min(x,y,800-x,800-y)>=r+5))throw Error('edge')
+   if(previous&&Math.hypot(x-previous[i][0],y-previous[i][1])<.001)throw Error('stall')
+   for(let j=0;j<i;j++)if(Math.hypot(x-balls[j].x,y-balls[j].y)<2*r+10)throw Error('overlap')
+  })
+  previous=slots.map(point)
+ }
  for(let t=0;t<80000&&phase!=='pick';t+=80)cb(t)
  draw=paint;draw()
  if(phase!=='pick'||new Set(slots).size!==n)throw Error('movement')
+ if(!mode&&previous.some(([x,y],i)=>Math.hypot(x-balls[i].x,y-balls[i].y)>28))throw Error('jump at pick')
  const box=board.getBoundingClientRect()
  for(const id of slots.filter(id=>targets.includes(id)===hit).slice(0,count)){
  const [x,y]=point(slots.indexOf(id))
@@ -33,11 +47,11 @@ for(let i=0;i<3;i++){load(0,0);play(false)}
 const before=JSON.stringify(data)
 load(0,0);play(true,true)
 if(JSON.stringify(data)!==before||data.loss['0-0']!==3)throw Error('practice')
-for(let m=0;m<2;m++)for(let l=0;l<6;l++){
+for(let m=0;m<2;m++)for(let l=0;l<12;l++){
  if(data.open[m]!==l+1)throw Error('unlock')
  load(m,l);play(true)
- if(l<5)go.click()
+ if(l<11)go.click()
 }
-if(data.tokens!==2||data.wins!==12||Object.keys(data.stars).length!==12||JSON.stringify(data)!==localStorage.karata1)throw Error('balance')
+if(data.tokens!==2||data.wins!==24||Object.keys(data.stars).length!==24||JSON.stringify(data)!==localStorage.karata1)throw Error('balance')
 console.log(window.width,wallet.textContent,localStorage.karata1.length)}
 `,{window,localStorage,document,console,wallet,levels,go,message,bar,practice,secondary})
