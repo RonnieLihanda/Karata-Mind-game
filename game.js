@@ -8,18 +8,18 @@ function save(){
  wallet.textContent=Object.keys(data.stars).length+' ★ · '+data.wins*100+' pts   •   ◉ '+data.tokens
 }
 let mode=0,level=0,key,n,cols,count,slots,targets,picks,phase,icon
-function load(m,l,showResult=false){
- mode=m;level=l;key=m+'-'+l
- if(!showResult)phase='ready'
- save()
- wallet.classList.remove('earned')
- secondary.hidden=true
- practice.hidden=(data.loss[key]||0)<3
- practice.onclick=()=>{load(m,l);start(true)}
- bar.style.transform='scaleX(0)'
- modes.forEach((b,i)=>{b.disabled=false;b.classList.toggle('active',i===m)})
+const ranges=document.querySelector('#ranges')
+for(let i=0;i<60;i+=6){
+ const option=document.createElement('option')
+ option.value=i
+ option.textContent='Levels '+(i+1)+'–'+(i+6)+' of 60'
+ ranges.append(option)
+}
+ranges.onchange=()=>renderLevels(Number(ranges.value))
+function renderLevels(first){
+ const m=mode,l=level
  levels.replaceChildren()
- for(let i=0;i<seconds.length;i++){
+ for(let i=first;i<first+6;i++){
   const b=document.createElement('button')
   b.textContent=data.stars[m+'-'+i]?i+1+'★':i+1
   const buy=i===data.open[m]&&data.stars[m+'-'+(i-1)]&&data.tokens>0
@@ -31,9 +31,24 @@ function load(m,l,showResult=false){
    load(m,i)
   };levels.append(b)
  }
+}
+function load(m,l,showResult=false){
+ mode=m;level=l;key=m+'-'+l
+ if(!showResult)phase='ready'
+ save()
+ wallet.classList.remove('earned')
+ secondary.hidden=true
+ practice.hidden=(data.loss[key]||0)<3
+ practice.onclick=()=>{load(m,l);start(true)}
+ bar.style.transform='scaleX(0)'
+ modes.forEach((b,i)=>{b.disabled=false;b.classList.toggle('active',i===m)})
+ ranges.disabled=false
+ ranges.value=String(Math.floor(l/6)*6)
+ renderLevels(Number(ranges.value))
  if(showResult)return
- n=(m?[4,6,9,12,16,25,25,25,25,25,25,25]:[4,6,6,8,10,12,12,13,14,14,15,16])[l]
- cols=Math.ceil(Math.sqrt(n));count=m?1:[1,1,2,2,3,3,3,3,3,4,4,4][l]
+ n=m?([4,6,9,12,16][l]??25):([4,6,6,8,9,10][l]??11+Math.floor((l-6)/6))
+ cols=Math.ceil(Math.sqrt(n))
+ count=m?1:1+[2,7,18,34,50].filter(threshold=>l>=threshold).length
  slots=Array.from({length:n},(_,i)=>i);targets=[];picks=[]
  if(!mode)scatter(Math.random)
  icon=[art[m][l%6],m?'🪣':'🟠',m?'👜':'🟣',m?'🎒':'🟢'][Math.floor((data.loss[key]||0)/3)%4]
@@ -41,7 +56,27 @@ function load(m,l,showResult=false){
  action('Play level '+(l+1)+' · '+seconds[l]+'s',()=>start(false));draw()
 }
 function action(label,fn){go.textContent=label;go.disabled=!fn;go.onclick=fn}
-let balls=[]
+let balls=[],unvisited=[],redirect=0
+function explore(dt,random){
+ // Guide a nearby ball toward each untouched corner, then release it.
+ // The choice is independent of which balls are targets.
+ if(!unvisited.length)return
+ redirect-=dt
+ if(redirect>0)return
+ redirect=.22
+ balls.forEach(b=>b.goal=null)
+ unvisited=unvisited.filter(([x,y])=>!balls.some(b=>Math.abs(b.x-x)<195&&Math.abs(b.y-y)<195))
+ for(const corner of unvisited){
+  const [x,y]=corner
+  let best,score=Infinity
+  for(const b of balls){
+   if(b.goal)continue
+   const d=Math.hypot(x-b.x,y-b.y)+random()*36
+   if(d<score){best=b;score=d}
+  }
+  best.goal=corner
+ }
+}
 function radius(){return mode?238/cols:Math.floor(190/Math.sqrt(n))}
 function scatter(random){
  const margin=radius()+8
@@ -63,18 +98,23 @@ function scatter(random){
 // Each ball steers and changes pace on its own clock.
 function advance(dt,random){
  const margin=radius()+7
+ explore(dt,random)
  for(const b of balls){
   b.wait-=dt
   if(b.wait<=0){
    b.wait=.13+random()*.36
-   b.steer=(random()<.5?-1:1)*(1.4+random()*(2.7+level*.07))
-   b.cruise=(245+level*14)*(.82+.48*random())
+   b.steer=(random()<.5?-1:1)*(1.4+random()*(2.7+level*.035))
+   b.cruise=(255+level*3.6)*(.82+.48*random())
    b.speed??=b.cruise
    b.turn=b.steer*.45+b.turn*.55
   }
   b.turn+=(b.steer-b.turn)*(1-Math.exp(-12*dt))
   b.speed+=(b.cruise-b.speed)*(1-Math.exp(-7*dt))
-  b.angle+=b.turn*dt
+  if(b.goal){
+   const diff=Math.atan2(b.goal[1]-b.y,b.goal[0]-b.x)-b.angle
+   const steer=Math.atan2(Math.sin(diff),Math.cos(diff))
+   b.angle+=(Math.max(-7,Math.min(7,steer*8))+b.turn*.42)*dt
+  }else b.angle+=b.turn*dt
   b.x+=Math.cos(b.angle)*b.speed*dt
   b.y+=Math.sin(b.angle)*b.speed*dt
  }
@@ -157,7 +197,7 @@ function draw(path=[],t=0){
   ctx.restore()
  })
 }
-const seconds=[10,12,15,20,25,30,30,30,30,30,30,30]
+const seconds=Array.from({length:60},(_,l)=>10+Math.floor(l/2))
 let training=false,frameId,paused=false
 function option(label,fn){
  secondary.hidden=false;secondary.textContent=label;secondary.onclick=fn
@@ -172,7 +212,16 @@ function start(slow){
   return seed/4294967296
  }
  const choose=list=>list[Math.floor(random()*list.length)]
- if(!mode)scatter(random)
+ ranges.disabled=true
+ if(!mode){
+  scatter(random)
+  redirect=0
+  unvisited=[[0,0],[800,0],[0,800],[800,800]]
+  for(let i=3;i>0;i--){
+   const j=Math.floor(random()*(i+1))
+   ;[unvisited[i],unvisited[j]]=[unvisited[j],unvisited[i]]
+  }
+ }
  while(targets.length<count){
   const id=choose(slots);if(!targets.includes(id))targets.push(id)
  }
@@ -184,7 +233,7 @@ function start(slow){
    if(Math.hypot(x-u,y-v)<910/cols)paths.push([i,j])
   }
  })
- const steps=12+level*6,duration=seconds[level]*1000/steps*(slow?1.6:1)
+ const steps=Math.round(seconds[level]*(1.2+level*.034)),duration=seconds[level]*1000/steps*(slow?1.6:1)
  let elapsed=0,last=null,step=0,path=[]
  phase='show';message.textContent='Remember the gold rings';draw()
  option('Cancel round',()=>{cancelAnimationFrame(frameId);load(mode,level)})
@@ -281,5 +330,5 @@ function finish(){
   option('Replay',replay)
  }else action(training?'Play for rewards':win?'Play again':'Retry',replay)
 }
-modes.forEach((b,i)=>b.onclick=()=>load(i,0))
-load(0,0)
+modes.forEach((b,i)=>b.onclick=()=>load(i,data.open[i]-1))
+load(0,data.open[0]-1)

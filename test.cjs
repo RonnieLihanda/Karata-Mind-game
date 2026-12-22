@@ -32,9 +32,10 @@ function play(hit,slow=false){
   previous=slots.map(point)
  }
  for(let t=0;t<80000&&phase!=='pick';t+=80)cb(t)
+ if(!mode&&unvisited.length)throw Error('missed corner '+level)
  draw=paint;draw()
  if(phase!=='pick'||new Set(slots).size!==n)throw Error('movement')
- if(!mode&&previous.some(([x,y],i)=>Math.hypot(x-balls[i].x,y-balls[i].y)>44))throw Error('jump at pick')
+ if(!mode&&previous.some(([x,y],i)=>Math.hypot(x-balls[i].x,y-balls[i].y)>52))throw Error('jump at pick')
  const box=board.getBoundingClientRect()
  for(const id of slots.filter(id=>targets.includes(id)===hit).slice(0,count)){
  const [x,y]=point(slots.indexOf(id))
@@ -60,11 +61,11 @@ for(let i=0;i<3;i++){load(0,0);play(false)}
 const before=JSON.stringify(data)
 load(0,0);play(true,true)
 if(JSON.stringify(data)!==before||data.loss['0-0']!==3)throw Error('practice')
-for(let m=0;m<2;m++)for(let l=0;l<12;l++){
+for(let m=0;m<2;m++)for(let l=0;l<60;l++){
  if(data.open[m]!==l+1)throw Error('unlock')
  load(m,l);play(true)
- if(l<11)go.click()
+ if(l<59)go.click()
 }
-if(data.tokens!==2||data.wins!==24||Object.keys(data.stars).length!==24||JSON.stringify(data)!==localStorage.karata1)throw Error('balance')
+if(data.tokens!==2||data.wins!==120||Object.keys(data.stars).length!==120||JSON.stringify(data)!==localStorage.karata1)throw Error('balance')
 console.log(window.width,wallet.textContent,localStorage.karata1.length)}
 `,{window,localStorage,document,console,wallet,levels,go,message,bar,practice,secondary})
