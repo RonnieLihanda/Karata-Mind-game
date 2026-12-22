@@ -3,9 +3,20 @@
 <title>Karata Mind Game</title>
 <style>
 *{box-sizing:border-box}body{background:radial-gradient(ellipse at top,#163451,#070e20 75%);min-height:100vh;color:#edfaff;font:16px system-ui;margin:0;text-align:center}main{width:min(94vw,460px);margin:auto;padding:3vh 0}header,nav{display:flex;align-items:center;justify-content:space-between;gap:8px}b{color:#ffda77}strong{letter-spacing:4px}button{background:#213451;color:white;border:0;padding:14px 12px;border-radius:16px;font:bold 15px system-ui;cursor:pointer;flex:1}button:disabled{opacity:.48;cursor:default}nav{margin:24px 0 14px}button.active,#go{background:#64efce;color:#052036}#go{width:100%;font-size:18px}canvas{width:min(100%,54vh);display:block;margin:auto;background:#09162b;border-radius:30px;border:1px solid #304867;touch-action:manipulation}p{min-height:44px;margin:14px 0 4px}#levels button{border-radius:50%;padding:0;width:38px;height:38px;margin:0 4px}#levels{margin-bottom:16px}small{display:block;margin:12px;color:#a7bbd4}
+
+main{padding:10px 0}nav{margin:12px 0}button{padding:12px 4px;touch-action:manipulation}
+#levels,.tools{display:flex;gap:4px;margin:8px 0}
+#levels button{margin:0;height:44px;border-radius:14px}
+canvas{width:min(100%,max(230px,100svh - 326px));background:radial-gradient(circle,#173656,#071327)}
+p{margin:6px 0;font-size:15px}small{margin:6px}
+.tools button{background:transparent;color:#87edd9;min-height:44px}
+#meter{background:#263e59;height:4px;margin:8px 0;border-radius:4px;overflow:hidden}
+#bar{height:100%;background:#ffda77;transform-origin:left}
+@media(max-width:355px){button{font-size:13px}header{font-size:14px}}
+@media(prefers-reduced-motion:no-preference){.earned{animation:pop .55s}@keyframes pop{50%{transform:translateY(4px) scale(1.08);color:white}}}
 </style>
 <main><header><strong>KARATA</strong><b id="wallet"></b></header>
 <nav><button>Track the Balls</button><button>Follow the Gold</button></nav>
-<div id="levels"></div><canvas width="800" height="800"></canvas>
-<p id="message" aria-live="polite"></p><button id="go"></button><small id="note">Every win earns 100 points and 1 token</small></main>
+<div id="levels"></div><div id="meter"><div id="bar"></div></div><canvas width="800" height="800"></canvas>
+<p id="message" aria-live="polite"></p><button id="go"></button><div class="tools"><button id="secondary" hidden></button><button id="practice" hidden>Slow practice · no rewards</button></div><small id="note">Every win earns 100 points and 1 token</small></main>
 <script src="game.js"></script></html>
