@@ -34,7 +34,7 @@ function play(hit,slow=false){
  for(let t=0;t<80000&&phase!=='pick';t+=80)cb(t)
  draw=paint;draw()
  if(phase!=='pick'||new Set(slots).size!==n)throw Error('movement')
- if(!mode&&previous.some(([x,y],i)=>Math.hypot(x-balls[i].x,y-balls[i].y)>28))throw Error('jump at pick')
+ if(!mode&&previous.some(([x,y],i)=>Math.hypot(x-balls[i].x,y-balls[i].y)>44))throw Error('jump at pick')
  const box=board.getBoundingClientRect()
  for(const id of slots.filter(id=>targets.includes(id)===hit).slice(0,count)){
  const [x,y]=point(slots.indexOf(id))
@@ -42,6 +42,19 @@ function play(hit,slow=false){
  }
  go.click();finish()
  if(phase!=='result')throw Error('selection')
+}
+for(const hz of [60,120,144]){
+ load(0,0);start(false)
+ cb(0)
+ for(let ms=80;ms<=2000;ms+=80)cb(ms)
+ for(let frame=1;frame<10*hz;frame++){
+  const prev=slots.map(point)
+  cb(2000+frame*1000/hz)
+  if(phase!=='move'||balls.some((b,i)=>b.x===prev[i][0]&&b.y===prev[i][1]))throw Error('repeated frame '+hz)
+ }
+ cb(12000)
+ if(phase!=='pick')throw Error('late freeze')
+ secondary.click()
 }
 for(let i=0;i<3;i++){load(0,0);play(false)}
 const before=JSON.stringify(data)

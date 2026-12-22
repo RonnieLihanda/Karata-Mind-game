@@ -60,17 +60,30 @@ function scatter(random){
   balls.push({x,y,angle:random()*Math.PI*2,turn:0,wait:0})
  }
 }
+// Each ball steers and changes pace on its own clock.
 function advance(dt,random){
- const margin=radius()+7, speed=155+level*16
+ const margin=radius()+7
  for(const b of balls){
   b.wait-=dt
   if(b.wait<=0){
-   b.wait=.25+random()*.55
-   b.turn=(random()*2-1)*(1.7+level*.1)
+   b.wait=.13+random()*.36
+   b.steer=(random()<.5?-1:1)*(1.4+random()*(2.7+level*.07))
+   b.cruise=(245+level*14)*(.82+.48*random())
+   b.speed??=b.cruise
+   b.turn=b.steer*.45+b.turn*.55
   }
+  b.turn+=(b.steer-b.turn)*(1-Math.exp(-12*dt))
+  b.speed+=(b.cruise-b.speed)*(1-Math.exp(-7*dt))
   b.angle+=b.turn*dt
-  b.x+=Math.cos(b.angle)*speed*dt
-  b.y+=Math.sin(b.angle)*speed*dt
+  b.x+=Math.cos(b.angle)*b.speed*dt
+  b.y+=Math.sin(b.angle)*b.speed*dt
+ }
+ // Scatter outgoing directions within the free half-plane, away from tangency.
+ function rebound(ball,normal){
+  const offset=ball.angle-normal
+  const reflected=Math.atan2(Math.sin(offset),-Math.cos(offset))
+  ball.angle=normal+Math.max(-1.22,Math.min(1.22,reflected*.8+(random()-.5)*.98))
+  ball.wait=0
  }
  // Resolve contacts in small steps. Reflect headings without losing speed.
  for(let pass=0;pass<20;pass++){
@@ -83,15 +96,15 @@ function advance(dt,random){
     const d=Math.sqrt(d2),axis=Math.atan2(dy,dx)
     const shift=margin-d/2+.01,x=Math.cos(axis)*shift,y=Math.sin(axis)*shift
     a.x-=x;a.y-=y;b.x+=x;b.y+=y
-    if(Math.cos(a.angle-axis)>0)a.angle=2*axis+Math.PI-a.angle
-    if(Math.cos(b.angle-axis)<0)b.angle=2*axis+Math.PI-b.angle
+    if(Math.cos(a.angle-axis)>0)rebound(a,axis+Math.PI)
+    if(Math.cos(b.angle-axis)<0)rebound(b,axis)
     contact=true
    }
   }
   for(const a of balls){
    const x=Math.max(margin,Math.min(800-margin,a.x)),y=Math.max(margin,Math.min(800-margin,a.y))
-   if((a.x-x)*Math.cos(a.angle)>0)a.angle=Math.PI-a.angle
-   if((a.y-y)*Math.sin(a.angle)>0)a.angle=-a.angle
+   if((a.x-x)*Math.cos(a.angle)>0)rebound(a,x===margin?0:Math.PI)
+   if((a.y-y)*Math.sin(a.angle)>0)rebound(a,y===margin?Math.PI/2:-Math.PI/2)
    a.x=x;a.y=y
   }
   if(!contact)break
@@ -102,6 +115,7 @@ function grid(i){
  const row=Math.floor(i/cols),step=800/cols
  return [(i%cols+(cols-Math.min(cols,n-row*cols)+1)/2)*step,400+(row-(Math.ceil(n/cols)-1)/2)*step]
 }
+let sprite,spriteKey
 function draw(path=[],t=0){
  ctx.clearRect(0,0,800,800)
  const r=radius()
@@ -116,10 +130,22 @@ function draw(path=[],t=0){
   }
   const marked=targets.includes(id)&&(phase==='show'||phase==='result')
   ctx.save();ctx.translate(x,y)
-  ctx.fillStyle=['#214062','#644433','#493d76'][Math.floor((data.loss[key]||0)/3)%3]
-  ctx.beginPath();ctx.arc(0,0,r*.94,0,7);ctx.fill()
-  ctx.font=r*1.35+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle'
-  ctx.fillText(marked&&mode?'🟡':icon,0,0);ctx.filter='none'
+  const color=['#214062','#644433','#493d76'][Math.floor((data.loss[key]||0)/3)%3]
+  const glyph=marked&&mode?'🟡':icon
+  const keyForSprite=glyph+color+r
+  if(keyForSprite!==spriteKey){
+   spriteKey=keyForSprite
+   sprite=document.createElement('canvas')
+   sprite.width=sprite.height=2*Math.ceil(r)+4
+   const pen=sprite.getContext('2d')
+   pen.translate(sprite.width/2,sprite.height/2)
+   pen.fillStyle=color
+   pen.beginPath();pen.arc(0,0,r*.94,0,7);pen.fill()
+   pen.font=r*1.35+'px system-ui';pen.textAlign='center';pen.textBaseline='middle'
+   pen.fillText(glyph,0,0)
+  }
+  ctx.drawImage(sprite,-sprite.width/2,-sprite.height/2)
+  ctx.textAlign='center';ctx.textBaseline='middle'
   if(marked||picks.includes(id)){
    ctx.strokeStyle=marked?'#ffda65':phase==='result'?'#ff758e':'#70ffe6'
    ctx.lineWidth=10;ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.stroke()
@@ -168,17 +194,22 @@ function start(slow){
  function pick(){
   phase='pick';message.textContent='Choose '+count+'. Tap again to deselect.';action('Confirm',null);draw()
  }
- let tick=0
+ let simulated=0,shownSeconds=-1
  function frame(now){
   elapsed+=last===null?0:Math.min(80,now-last);last=now
   if(phase==='show'&&elapsed>=2000){phase='move';elapsed=0}
   if(phase==='move'){
    if(!mode){
     const total=seconds[level],time=Math.min(total,elapsed/(slow?1600:1000))
-    while(tick<Math.floor(time*120)){advance(1/120,random);tick++}
+    const delta=time-simulated,parts=Math.ceil(delta*120)
+    for(let k=0;k<parts;k++)advance(delta/parts,random)
+    simulated=time
     bar.style.transform='scaleX('+(time/total)+')'
     if(time>=total)return pick()
-    message.textContent=(slow?'Practice':'Keep watching')+' · '+Math.ceil(total-time)+'s'
+    if(shownSeconds!==Math.ceil(total-time)){
+     shownSeconds=Math.ceil(total-time)
+     message.textContent=(slow?'Practice':'Keep watching')+' · '+shownSeconds+'s'
+    }
     draw()
     frameId=requestAnimationFrame(frame)
     return
