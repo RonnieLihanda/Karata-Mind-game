@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Karata Mind Game</title>
+<style>
+*{box-sizing:border-box}body{background:radial-gradient(ellipse at top,#163451,#070e20 75%);min-height:100vh;color:#edfaff;font:16px system-ui;margin:0;text-align:center}main{width:min(94vw,460px);margin:auto;padding:3vh 0}header,nav{display:flex;align-items:center;justify-content:space-between;gap:8px}b{color:#ffda77}strong{letter-spacing:4px}button{background:#213451;color:white;border:0;padding:14px 12px;border-radius:16px;font:bold 15px system-ui;cursor:pointer;flex:1}button:disabled{opacity:.48;cursor:default}nav{margin:24px 0 14px}button.active,#go{background:#64efce;color:#052036}#go{width:100%;font-size:18px}canvas{width:min(100%,54vh);display:block;margin:auto;background:#09162b;border-radius:30px;border:1px solid #304867;touch-action:manipulation}p{min-height:44px;margin:14px 0 4px}#levels button{border-radius:50%;padding:0;width:38px;height:38px;margin:0 4px}#levels{margin-bottom:16px}small{display:block;margin:12px;color:#a7bbd4}
+</style>
+<main><header><strong>KARATA</strong><b id="wallet"></b></header>
+<nav><button>Track the Balls</button><button>Follow the Gold</button></nav>
+<div id="levels"></div><canvas width="800" height="800"></canvas>
+<p id="message" aria-live="polite"></p><button id="go"></button><small id="note">Every win earns 100 points and 1 token</small></main>
+<script src="game.js"></script></html>
