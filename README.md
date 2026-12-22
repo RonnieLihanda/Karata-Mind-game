@@ -13,3 +13,6 @@ Run node test.cjs for scripted gameplay checks using simulated controls and boar
 Track the Balls starts with a two-second preview. Every object moves continuously until selection, with no manual pause. Cancel ends an attempt without a penalty. Follow the Gold retains its pause control. Existing level progress carries over.
 
 Use the level range menu to browse six levels at a time. Track the Balls scales from 4 to 19 objects and 1 to 6 targets. Both modes progress from 10 to 39 seconds. play-v4.html is a standalone snapshot with the script embedded.
+
+## Version 5
+Open play-v5.html for a standalone copy, or index.html alongside game.js. Existing karata1 saves continue on the same browser and origin. The daily challenge alternates modes at local midnight. The first qualifying win adds two tokens. Practice and cancelled games do not affect the streak. Sunset and Amethyst unlock at three and ten distinct stars. Music, effects and vibration are opt-in. Haptics require browser support.

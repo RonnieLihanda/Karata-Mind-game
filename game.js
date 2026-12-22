@@ -3,6 +3,130 @@ const modes=[...document.querySelectorAll('nav button')]
 const art=[['🔵','⭐','💎','🫧','🪙','🪐'],['🥤','🎩','🐚','🧺','🎁','🏆']]
 let data={wins:0,tokens:0,open:[1,1],stars:{},loss:{}}
 try{data=JSON.parse(localStorage.karata1||'null')||data}catch{}
+const ui=id=>document.querySelector('#'+id)
+const names=['Track the Balls','Follow the Gold']
+const settings=['Sound','Music','Haptics']
+const prices=[0,3,10]
+function dayNumber(date=new Date()){
+ return Math.floor(Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())/86400000)
+}
+function record(win){
+ data.streak=win?(data.streak||0)+1:0
+ data.best=Math.max(data.best||0,data.streak)
+ if(!win)return ''
+ const day=dayNumber()
+ if(data.day!==day&&mode===day%2){
+  data.day=day
+  data.tokens+=2
+  return ' Daily bonus +2 tokens!'
+ }
+ return ''
+}
+let audio,musicTimer,beat=0
+function tone(freq,delay=0,length=.18,volume=.055){
+ try{
+  const Audio=window.AudioContext||window.webkitAudioContext
+  if(!Audio)return
+  audio??=new Audio()
+  if(audio.state==='suspended')audio.resume().catch(()=>{})
+  const osc=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime+delay
+  osc.frequency.value=freq
+  gain.gain.setValueAtTime(.0001,t)
+  gain.gain.exponentialRampToValueAtTime(volume,t+.018)
+  gain.gain.exponentialRampToValueAtTime(.0001,t+length)
+  osc.connect(gain).connect(audio.destination)
+  osc.start(t);osc.stop(t+length)
+ }catch{}
+}
+function soundtrack(){
+ if(musicTimer)clearInterval(musicTimer)
+ musicTimer=null
+ if(!data.Music||document.hidden)return
+ const phrase=[196,294,392,494,330,294,220,330,440,523,392,330]
+ function pulse(){tone(phrase[beat++%phrase.length],0,.84,.018)}
+ pulse();musicTimer=setInterval(pulse,520)
+}
+function feedback(kind){
+ if(data.Sound){
+  const notes={tap:[590],win:[392,494,587,784],miss:[330,247]}
+  notes[kind].forEach((n,i)=>tone(n,i*.104))
+ }
+ if(data.Haptics&&window.navigator?.vibrate)window.navigator.vibrate(kind==='win'?[22,42,35]:12)
+}
+function theme(){
+ document.body.dataset.theme=data.theme||0
+}
+function lobby(){
+ if(frameId)cancelAnimationFrame(frameId)
+ phase='home';paused=false
+ ui('lobby').hidden=false;ui('play').hidden=true
+ ui('homeBtn').textContent='KARATA'
+ save();theme()
+ ui('stats').textContent='Win streak '+(data.streak||0)+'  ·  Best '+(data.best||0)
+ ;['ballLabel','goldLabel'].forEach((id,i)=>ui(id).textContent='Continue · Level '+data.open[i]+' of 60')
+ const day=dayNumber(),done=data.day===day
+ ui('goal').textContent='Win a round of '+names[day%2]+' for 2 extra tokens.'
+ ui('daily').textContent=done?'✓ Bonus collected':'Play today’s challenge'
+ ui('daily').disabled=done
+ ui('daily').onclick=()=>enter(dayNumber()%2)
+ const stars=Object.keys(data.stars).length
+ document.querySelectorAll('#themes button').forEach((b,i)=>{
+  b.disabled=stars<prices[i]
+  b.textContent=['Ocean','Sunset','Amethyst'][i]+(b.disabled?' · '+prices[i]+'★':'')
+  b.classList.toggle('active',(data.theme||0)===i)
+  b.setAttribute('aria-pressed',String((data.theme||0)===i))
+  b.onclick=()=>{data.theme=i;lobby()}
+ })
+ document.querySelectorAll('#settings button').forEach((b,i)=>{
+  const key=settings[i]
+  b.disabled=i===2&&!window.navigator?.vibrate
+  b.textContent=key+(b.disabled?' N/A':data[key]?' on':' off')
+  b.setAttribute('aria-pressed',String(!!data[key]))
+  b.classList.toggle('active',!!data[key])
+  b.onclick=()=>{data[key]=!data[key];if(i===1)soundtrack();feedback('tap');lobby()}
+ })
+}
+function enter(i){
+ ui('lobby').hidden=true;ui('play').hidden=false
+ ui('homeBtn').textContent='‹ HOME'
+ feedback('tap')
+ if(data.Music&&!musicTimer)soundtrack()
+ load(i,data.open[i]-1)
+}
+ui('ballMode').onclick=()=>enter(0)
+ui('goldMode').onclick=()=>enter(1)
+ui('homeBtn').onclick=lobby
+document.addEventListener('visibilitychange',soundtrack)
+document.addEventListener('click',()=>{if(data.Music&&!musicTimer)soundtrack()})
+function artPiece(p,r,gold){
+ const hue=gold?42:([190,15,266][data.theme||0]+level*29+Math.floor((data.loss[key]||0)/3)*95)%360
+ const color=l=>'hsl('+hue+',88%,'+l+'%)'
+ p.scale(r*.88,r*.88)
+ const cup=mode&&!gold
+ const g=cup?p.createLinearGradient(-1,0,1,0):p.createRadialGradient(-.32,-.42,.03,0,0,1)
+ ;[90,65,43,19,65].forEach((l,i)=>g.addColorStop([0,.27,.52,.86,1][i],color(l)))
+ p.fillStyle=g;p.strokeStyle=color(80);p.lineWidth=.025
+ p.beginPath()
+ if(cup){
+  p.moveTo(-.94,.69);p.lineTo(-.62,-.72);p.quadraticCurveTo(0,-.94,.62,-.72);p.lineTo(.94,.69)
+  p.quadraticCurveTo(0,.92,-.94,.69)
+ }else if(!gold&&level%3===2){
+  for(let i=0;i<8;i++)p.lineTo(Math.sin(i*Math.PI/4),Math.cos(i*Math.PI/4))
+ }else p.arc(0,0,.98,0,Math.PI*2)
+ p.closePath();p.fill();p.stroke()
+ if(cup){
+  p.fillStyle=color(79);p.fillRect(-.97,.62,1.94,.1)
+  p.beginPath();p.ellipse(0,-.72,.62,.12,0,0,7);p.fill()
+ }else if(!gold&&level%3===2){
+  for(let i=0;i<8;i++){
+   const t=i*Math.PI/4
+   p.beginPath();p.moveTo(Math.sin(t),Math.cos(t));p.lineTo(0,.22);p.lineTo(Math.sin(t+Math.PI/4),Math.cos(t+Math.PI/4))
+   p.fillStyle=i%2?'#ffffff43':'#00052d35';p.fill()
+  }
+ }
+ p.fillStyle='#ffffffa8';p.beginPath();p.ellipse(-.35,-.44,.22,.09,-.54,0,7);p.fill()
+}
+
 function save(){
  try{localStorage.karata1=JSON.stringify(data)}catch{note.textContent='Progress available for this session only'}
  wallet.textContent=Object.keys(data.stars).length+' ★ · '+data.wins*100+' pts   •   ◉ '+data.tokens
@@ -33,8 +157,11 @@ function renderLevels(first){
  }
 }
 function load(m,l,showResult=false){
+ message.classList.remove('win')
  mode=m;level=l;key=m+'-'+l
  if(!showResult)phase='ready'
+ const day=dayNumber()
+ ui('note').textContent=m===day%2&&data.day!==day?'Daily challenge · Win for 100 pts and 3 tokens':'v5 · Every win earns 100 points and 1 token'
  save()
  wallet.classList.remove('earned')
  secondary.hidden=true
@@ -172,17 +299,14 @@ function draw(path=[],t=0){
   ctx.save();ctx.translate(x,y)
   const color=['#214062','#644433','#493d76'][Math.floor((data.loss[key]||0)/3)%3]
   const glyph=marked&&mode?'🟡':icon
-  const keyForSprite=glyph+color+r
+  const keyForSprite=[glyph,color,r,level,data.theme].join()
   if(keyForSprite!==spriteKey){
    spriteKey=keyForSprite
    sprite=document.createElement('canvas')
    sprite.width=sprite.height=2*Math.ceil(r)+4
    const pen=sprite.getContext('2d')
    pen.translate(sprite.width/2,sprite.height/2)
-   pen.fillStyle=color
-   pen.beginPath();pen.arc(0,0,r*.94,0,7);pen.fill()
-   pen.font=r*1.35+'px system-ui';pen.textAlign='center';pen.textBaseline='middle'
-   pen.fillText(glyph,0,0)
+   artPiece(pen,r,marked&&mode)
   }
   ctx.drawImage(sprite,-sprite.width/2,-sprite.height/2)
   ctx.textAlign='center';ctx.textBaseline='middle'
@@ -203,6 +327,7 @@ function option(label,fn){
  secondary.hidden=false;secondary.textContent=label;secondary.onclick=fn
 }
 function start(slow){
+ feedback('tap')
  training=slow;paused=false;practice.hidden=true
  document.querySelectorAll('nav button,#levels button').forEach(b=>b.disabled=true)
  let seed=Math.floor(Math.random()*4294967296)
@@ -299,6 +424,7 @@ board.onclick=e=>{
  const nearest=Math.min(...distances)
  const i=nearest<(mode?360/cols:radius()+13)?distances.indexOf(nearest):-1
  if(i<0)return
+ feedback('tap')
  const id=slots[i]
  if(picks.includes(id))picks=picks.filter(x=>x!==id)
  else if(picks.length<count)picks.push(id)
@@ -314,9 +440,17 @@ function finish(){
    data.wins++;data.tokens++;data.stars[key]=true;data.loss[key]=0
   }else data.loss[key]=(data.loss[key]||0)+1
  }
- const result=win?(first?'First win! ★ ':'Sharp eyes! ')+'+100 pts · +1 token':
-  hits+'/'+count+' correct. Gold rings show the answer.'+((data.loss[key]||0)%3===0?' New look next round!':'')
+ const bonus=training?'':record(win)
+ feedback(win?'win':'miss')
+ const result=win?(first?'First win! ★ ':'Sharp eyes! ')+'+100 pts · +1 token'+bonus:
+  (hits? 'So close! ':mode?'The gold slipped away! ':'Sneaky little marbles! ')+hits+'/'+count+' correct. Gold rings show the answer.'+((data.loss[key]||0)%3===0?' New look next round!':'')
  load(mode,level,true)
+ if(win){
+  message.classList.add('win')
+  if(board.animate&&window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches){
+   board.animate([{filter:'brightness(1)'},{filter:'brightness(1.45)'},{filter:'brightness(1)'}],{duration:490})
+  }
+ }
  if(win&&!training)wallet.classList.add('earned')
  message.textContent=training?'Practice · '+hits+'/'+count+' correct · No rewards':result
  option('Back to preview',()=>load(mode,level))
@@ -331,4 +465,4 @@ function finish(){
  }else action(training?'Play for rewards':win?'Play again':'Retry',replay)
 }
 modes.forEach((b,i)=>b.onclick=()=>load(i,data.open[i]-1))
-load(0,data.open[0]-1)
+lobby()

@@ -1,8 +1,10 @@
 // Simulate canvas and browser controls for offline gameplay regression tests.
 const window=globalThis,localStorage={}
-function element(){return {classList:{add(){},remove(){},toggle(){}},setAttribute(){},style:{},replaceChildren(){},append(){},click(){if(!this.disabled)this.onclick()},dataset:{},getBoundingClientRect(){return {x:9,y:150,left:9,top:150,width:width}},getContext(){return new Proxy({},{get:()=>()=>{}})}}}
+function element(){return {classList:{add(){},remove(){},toggle(){}},setAttribute(){},style:{},replaceChildren(){},append(){},click(){if(!this.disabled)this.onclick()},dataset:{},getBoundingClientRect(){return {x:9,y:150,left:9,top:150,width:width}},getContext(){return new Proxy({},{get:()=>()=>({addColorStop(){}})})}}}
 globalThis.width=230
-const document={querySelector:element,querySelectorAll:()=>[element(),element()],createElement:element,addEventListener(){}}
+const controls=new Map()
+function lookup(id){if(!controls.has(id))controls.set(id,element());return controls.get(id)}
+const document={body:element(),querySelector:lookup,querySelectorAll:id=>Array.from({length:id==='nav button'?2:3},(_,i)=>lookup(id+i)),createElement:element,addEventListener(){}}
 for(let name of ['wallet','levels','go','message','bar','practice','secondary'])globalThis[name]=element()
 const source=require('node:fs').readFileSync(__dirname+'/game.js','utf8')
 require('node:vm').runInNewContext(source+`;for(window.width of [230,341,366]){data={wins:0,tokens:0,open:[1,1],stars:{},loss:{}};load(1,0);
@@ -12,6 +14,12 @@ let cb
 globalThis.requestAnimationFrame=f=>{cb=f;return 1}
 const paint=draw
 globalThis.cancelAnimationFrame=()=>{cb=null}
+lobby()
+if(!ui('play').hidden||ui('lobby').hidden||!document.querySelectorAll('#themes button')[1].disabled)throw Error('home')
+ui('daily').click()
+if(mode!==dayNumber()%2||ui('play').hidden)throw Error('daily')
+ui('homeBtn').click()
+ui('goldMode').click()
 const initial=JSON.stringify(data)
 go.click();go.click()
 if(!paused||cb)throw Error('pause')
@@ -66,6 +74,16 @@ for(let m=0;m<2;m++)for(let l=0;l<60;l++){
  load(m,l);play(true)
  if(l<59)go.click()
 }
-if(data.tokens!==2||data.wins!==120||Object.keys(data.stars).length!==120||JSON.stringify(data)!==localStorage.karata1)throw Error('balance')
+if(data.tokens!==4||data.wins!==120||Object.keys(data.stars).length!==120||JSON.stringify(data)!==localStorage.karata1)throw Error('balance')
+lobby()
+const purple=document.querySelectorAll('#themes button')[2]
+purple.click()
+if(data.theme!==2||data.streak!==120||data.best!==120||!ui('daily').disabled)throw Error('rewards')
+mode=dayNumber()%2
+if(record(true)||data.tokens!==4)throw Error('duplicate bonus')
+record(false)
+if(data.streak||data.best!==121)throw Error('streak')
+data.day--
+if(!record(true)||data.tokens!==6)throw Error('daily reset')
 console.log(window.width,wallet.textContent,localStorage.karata1.length)}
 `,{window,localStorage,document,console,wallet,levels,go,message,bar,practice,secondary})
