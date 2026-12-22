@@ -45,12 +45,26 @@ summary{cursor:pointer;padding:4px;font-weight:bold}
 .sand{font-size:38px;width:66px;text-align:center}
 #ranking{line-height:1.8;overflow-wrap:anywhere;margin-bottom:0}
 #playerError{color:#ffbaae}
+#online input,#online button,#newKey{width:100%;padding:12px;margin:4px 0;border-radius:12px;border:0;font-size:14px}
+#newKey:not([hidden]){display:block;background:#101b31;color:#ffdc84;overflow-wrap:anywhere;user-select:all}
+#rankedStart{background:var(--accent);color:#08162e}#invite,#onlineStatus{color:var(--accent)}
+#online p{min-height:0}#onlineStatus{font-size:14px;margin-top:8px}
 </style>
 <main><header><button id="homeBtn" aria-label="Karata home">KARATA</button><b id="wallet"></b></header>
 <section id="lobby">
 <div class="row"><select aria-label="Current player" id="player"></select><button id="manage">Players</button></div>
 <div id="playerEdit" hidden>
 <input id="playerName" maxlength="18" placeholder="Player name" aria-label="Player name"><div class="row"><button id="rename">Rename current</button><button id="addPlayer">Add player</button></div><span id="playerError" role="status"></span></div>
+<details class="panel" id="online" hidden><summary>Ranked Gold · Online</summary>
+<p id="challenge"></p>
+<div id="login"><small>Your player name and ranked best are public. Keep your account key private.</small>
+<input id="publicName" aria-label="Public name" placeholder="Public name" maxlength="18"><button id="register">Create account</button>
+<input id="secret" type="password" aria-label="Sign-in key" placeholder="Private account key"><button id="signIn">Sign in</button></div>
+<div id="connected" hidden><b id="handle"></b><code id="newKey" hidden></code><button id="savedKey" hidden>I saved my key · Hide it</button>
+<button id="rankedStart">Play ranked · 8s to pick</button>
+<div class="row"><button id="upload">Back up player</button><button id="download">Restore copy</button><button id="signOut">Sign out</button></div>
+<a id="invite" hidden target="_blank" rel="noopener noreferrer">Challenge via WhatsApp ↗</a></div>
+<div id="onlineStatus" role="status"></div><ol id="top"></ol><button id="refresh">Refresh scores</button></details>
 <div id="stats"></div><h1>Keep your eyes sharp.</h1>
 <button id="ballMode" class="tile"><i class="orb"></i><span>Track the Balls<small id="ballLabel"></small></span></button>
 <button id="goldMode" class="tile"><i class="cup"></i><span>Follow the Gold<small id="goldLabel"></small></span></button>
@@ -60,9 +74,9 @@ summary{cursor:pointer;padding:4px;font-weight:bold}
 <details class="panel" open><summary>Themes &amp; sound</summary>
 <div class="row" id="themes"><button>Ocean</button><button>Sunset</button><button>Amethyst</button></div>
 <div class="row" id="settings"><button></button><button></button><button></button></div></details>
-<footer>Karata v6 · 60 levels per game · Saved on this device</footer>
+<footer>Karata v7 · 60 levels per game · Saved on this device</footer>
 </section><section id="play" hidden>
 <div id="navPanel"><nav><button>Track the Balls</button><button>Follow the Gold</button></nav>
 <select aria-label="Level range" id="ranges"></select><div id="levels"></div></div><div id="meter"><div id="bar"></div></div><canvas width="800" height="800"></canvas>
-<p id="message" aria-live="polite"></p><button id="go"></button><div class="tools"><button id="secondary" hidden></button><button id="practice" hidden>Slow practice · no rewards</button></div><small id="note">v6 · Every win earns 100 points and 1 token</small></section></main>
-<script src="game.js?v=6"></script></html>
+<p id="message" aria-live="polite"></p><button id="go"></button><div class="tools"><button id="secondary" hidden></button><button id="practice" hidden>Slow practice · no rewards</button></div><small id="note">v7 · Every win earns 100 points and 1 token</small></section></main>
+<script src="game.js?v=7"></script><script src="online.js?v=7"></script></html>

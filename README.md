@@ -19,3 +19,12 @@ Open play-v5.html for a standalone copy, or index.html alongside game.js. Existi
 
 ## Version 6
 Open play-v6.html to play offline. Players share a local ranking, with separate saves per browser origin. Player 1 inherits the original save. Survival gives one life and eight seconds to confirm each pick. A clear earns 100 points, 10 extra per prior round, and 2 per remaining tenth of a second rounded up. Scores are saved after each clear. Survival leaves regular progression untouched. The WhatsApp draft includes the local best and, on HTTPS, the game URL. No scores are uploaded automatically.
+
+## Version 7 · Online beta
+Run Node 26 with `node server.cjs` and open http://127.0.0.1:3000. The server serves the game and its API. Run `node test.cjs` and `node test-server.cjs` for offline and database checks. Opening index.html directly still supports offline play.
+
+Use Ranked Gold to create a public handle and store the generated private key in a password manager. The key is the only login credential. There is no reset flow. Sign out before sharing your device. Back up player replaces the account's previous snapshot. Restore copy creates a new local player. Existing saves from other origins stay in those browsers. Ranked scores are independent of uploads.
+
+For a shared deployment run one server instance behind HTTPS with HOST=0.0.0.0, PORT set by the host and DB_PATH pointing to a private persistent volume. Back up SQLite separately. Serve only the server's allowlisted assets. Static previews cannot run the online features. Set rate limits at the proxy, particularly for account creation. Built-in request limits use the socket address and may group users behind a proxy.
+
+A challenge link looks up a player's current best. Play is asynchronous. Each correct round adds 100 points plus 10 for each preceding clear. Server timing allows two seconds beyond the eight-second choice countdown for latency. The server checks swaps, answer, timing and ticket reuse. Clients can still automate visible moves. Treat these as casual rankings only.

@@ -2,6 +2,7 @@ const board=document.querySelector('canvas'), ctx=board.getContext('2d')
 const modes=[...document.querySelectorAll('nav button')]
 const art=[['🔵','⭐','💎','🫧','🪙','🪐'],['🥤','🎩','🐚','🧺','🎁','🏆']]
 const freshPlayer=()=>({wins:0,tokens:0,open:[1,1],stars:{},loss:{}})
+let ranked=null
 let roster=['Player 1'],active=0,run=null,deadline=0
 const players=[]
 const storageKey=i=>i?'karataPlayer'+i:'karata1'
@@ -11,7 +12,8 @@ try{
  roster.forEach((_,i)=>players[i]=JSON.parse(localStorage[storageKey(i)]||'null')||freshPlayer())
 }catch{}
 let data=players[active]||freshPlayer()
-function switchPlayer(i){
+function switchPlayer(i,restore=false){
+ if(!restore&&typeof leaveAccount==='function')leaveAccount()
  save()
  active=i
  data=players[i]||freshPlayer()
@@ -151,6 +153,7 @@ function theme(){
  document.body.dataset.theme=data.theme||0
 }
 function lobby(){
+ ranked=null
  run=null
  ui('navPanel').hidden=false
  if(frameId)cancelAnimationFrame(frameId)
@@ -271,7 +274,7 @@ function load(m,l,showResult=false){
  mode=m;level=l;key=m+'-'+l
  if(!showResult)phase='ready'
  const day=dayNumber()
- ui('note').textContent=m===day%2&&data.day!==day?'Daily challenge · Win for 100 pts and 3 tokens':'v6 · Every win earns 100 points and 1 token'
+ ui('note').textContent=m===day%2&&data.day!==day?'Daily challenge · Win for 100 pts and 3 tokens':'v7 · Every win earns 100 points and 1 token'
  save()
  wallet.classList.remove('earned')
  secondary.hidden=true
@@ -457,6 +460,7 @@ function start(slow){
    ;[unvisited[i],unvisited[j]]=[unvisited[j],unvisited[i]]
   }
  }
+ if(ranked)targets.push(ranked.initial)
  while(targets.length<count){
   const id=choose(slots);if(!targets.includes(id))targets.push(id)
  }
@@ -468,16 +472,17 @@ function start(slow){
    if(Math.hypot(x-u,y-v)<910/cols)paths.push([i,j])
   }
  })
- const steps=Math.round(seconds[level]*(1.2+level*.034)),duration=seconds[level]*1000/steps*(slow?1.6:1)
+ const steps=ranked?.path.length??Math.round(seconds[level]*(1.2+level*.034)),duration=ranked?.ms??seconds[level]*1000/steps*(slow?1.6:1)
  let elapsed=0,last=null,step=0,path=[]
  phase='show';message.textContent='Remember the gold rings';draw()
- if(run)option('End run',lobby)
+ if(ranked)option('Leave ranked',lobby)
+ else if(run)option('End run',lobby)
  else option('Cancel round',()=>{cancelAnimationFrame(frameId);load(mode,level)})
  function resume(){
-  paused=false;last=null;if(phase==='show')message.textContent='Remember the gold rings';mode?action('Pause',pauseRound):action('Track the targets',null);frameId=requestAnimationFrame(frame)
+  paused=false;last=null;if(phase==='show')message.textContent='Remember the gold rings';ranked?action('Follow the gold',null):mode?action('Pause',pauseRound):action('Track the targets',null);frameId=requestAnimationFrame(frame)
  }
  function pick(){
-  phase='pick';message.textContent='Choose '+count+'. Tap again to deselect.';action('Confirm',null);draw();if(run)timedPick()
+  phase='pick';message.textContent='Choose '+count+'. Tap again to deselect.';action('Confirm',null);draw();if(ranked)rankedClock();else if(run)timedPick()
  }
  let simulated=0,shownSeconds=-1
  function frame(now){
@@ -505,7 +510,7 @@ function start(slow){
      const target=targets[(step/2)%count]
      choices=paths.filter(p=>p.includes(slots.indexOf(target)))
     }
-    path=choose(choices)
+    path=ranked?ranked.path[step]:choose(choices)
    }
    const t=Math.min(1,elapsed/duration)
    draw(path,t*t*(3-2*t))
@@ -543,6 +548,7 @@ board.onclick=e=>{
 }
 function finish(){
  if(phase!=='pick'||picks.length!==count)return
+ if(ranked)return rankedAnswer(slots.indexOf(picks[0]))
  if(run){
   const expired=window.performance.now()>=deadline
   return endRound(!expired&&picks.every(id=>targets.includes(id)),expired)
