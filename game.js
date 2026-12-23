@@ -41,7 +41,7 @@ function profileMenu(){
    entry.textContent=name+' · '+score+' pts'
    list.append(entry)
   })
- ui('survivalLabel').textContent='One life · Best '+(data.survival||0)+' pts'
+ ui('survivalLabel').textContent='Best · '+(data.survival||0)+' pts'
  ui('playerEdit').hidden=true
  ui('playerName').value=''
  ui('playerError').textContent=''
@@ -159,13 +159,13 @@ function lobby(){
  if(frameId)cancelAnimationFrame(frameId)
  phase='home';paused=false
  ui('lobby').hidden=false;ui('play').hidden=true
- ui('homeBtn').textContent='KARATA'
+ ui('homeBtn').textContent='Karata'
  save();theme();profileMenu()
- ui('stats').textContent='Win streak '+(data.streak||0)+'  ·  Best '+(data.best||0)
- ;['ballLabel','goldLabel'].forEach((id,i)=>ui(id).textContent='Continue · Level '+data.open[i]+' of 60')
+ ui('stats').textContent='Streak '+(data.streak||0)+'  ·  Best '+(data.best||0)
+ ;['ballLabel','goldLabel'].forEach((id,i)=>ui(id).textContent='Level '+data.open[i]+' of 60')
  const day=dayNumber(),done=data.day===day
  ui('goal').textContent='Win a round of '+names[day%2]+' for 2 extra tokens.'
- ui('daily').textContent=done?'✓ Bonus collected':'Play today’s challenge'
+ ui('daily').textContent=done?'Done':'Play'
  ui('daily').disabled=done
  ui('daily').onclick=()=>enter(dayNumber()%2)
  const stars=Object.keys(data.stars).length
@@ -186,13 +186,21 @@ function lobby(){
  })
 }
 function enter(i){
+ ui('preferences').open=false
  run=null
  ui('lobby').hidden=true;ui('play').hidden=false
- ui('homeBtn').textContent='‹ HOME'
+ ui('homeBtn').textContent='Home'
  feedback('tap')
  if(data.Music&&!musicTimer)soundtrack()
  load(i,data.open[i]-1)
 }
+document.addEventListener('pointerdown',e=>{
+ const panel=ui('preferences')
+ if(panel.open&&!panel.contains(e.target))panel.open=false
+})
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape')ui('preferences').open=false
+})
 ui('manage').onclick=()=>{
  const edit=ui('playerEdit')
  edit.hidden=!edit.hidden
@@ -270,11 +278,11 @@ function renderLevels(first){
 }
 function load(m,l,showResult=false){
  message.classList.remove('win')
- ui('navPanel').hidden=!!run
+ ui('navPanel').hidden=!!run||showResult
  mode=m;level=l;key=m+'-'+l
  if(!showResult)phase='ready'
  const day=dayNumber()
- ui('note').textContent=m===day%2&&data.day!==day?'Daily challenge · Win for 100 pts and 3 tokens':'v7 · Every win earns 100 points and 1 token'
+ ui('note').textContent=m===day%2&&data.day!==day?'Daily challenge · Win for 100 pts and 3 tokens':'Win 100 points and 1 token'
  save()
  wallet.classList.remove('earned')
  secondary.hidden=true
@@ -450,6 +458,7 @@ function start(slow){
   return seed/4294967296
  }
  const choose=list=>list[Math.floor(random()*list.length)]
+ ui('navPanel').hidden=true
  ranges.disabled=true
  if(!mode){
   scatter(random)
