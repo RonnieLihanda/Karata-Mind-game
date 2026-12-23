@@ -304,28 +304,34 @@ function load(m,l,showResult=false){
  action('Play level '+(l+1)+' · '+seconds[l]+'s',()=>start(false));draw()
 }
 function action(label,fn){go.textContent=label;go.disabled=!fn;go.onclick=fn}
-let balls=[],unvisited=[],redirect=0
-function explore(dt,random){
- // Guide a nearby ball toward each untouched corner, then release it.
- // The choice is independent of which balls are targets.
- if(!unvisited.length)return
- redirect-=dt
- if(redirect>0)return
- redirect=.22
- balls.forEach(b=>b.goal=null)
- unvisited=unvisited.filter(([x,y])=>!balls.some(b=>Math.abs(b.x-x)<195&&Math.abs(b.y-y)<195))
- for(const corner of unvisited){
-  const [x,y]=corner
-  let best,score=Infinity
-  for(const b of balls){
-   if(b.goal)continue
-   const d=Math.hypot(x-b.x,y-b.y)+random()*36
-   if(d<score){best=b;score=d}
-  }
-  best.goal=corner
+let balls=[]
+function radius(){return mode?238/cols:Math.floor(158/Math.sqrt(n))}
+
+// Route each identity independently. Never use target status to steer.
+function route(b,random){
+ const margin=radius()+16
+ const corner=(b.x>400?2:0)+(b.y>400?1:0)
+ const nearCorner=Math.abs(b.x-400)>220&&Math.abs(b.y-400)>220
+ const diagonal=nearCorner&&random()<(b.triedDiagonal ? .48 : .8)
+ let destination=corner^3
+ if(diagonal)b.triedDiagonal=true
+ if(!diagonal){
+  const candidates=[0,1,2,3].filter(i=>i!==corner)
+  destination=candidates[Math.floor(random()*3)]
  }
+ const inset=()=>margin+random()*(146-margin)
+ b.gx=destination&2?800-inset():inset()
+ b.gy=destination&1?800-inset():inset()
+ // Occasionally cut across a flank instead of tracing the same diagonal back.
+ if(!diagonal&&nearCorner){
+  if((destination^corner)&2)b.gy=240+random()*320
+  else b.gx=240+random()*320
+ }
+ b.bend=(random()-.5)*1.65
+ b.wave=random()*6.28
+ b.travel=4+random()*1.8
+ b.dodge=0
 }
-function radius(){return mode?238/cols:Math.floor(190/Math.sqrt(n))}
 function scatter(random){
  const margin=radius()+8
  balls=[]
@@ -333,36 +339,39 @@ function scatter(random){
   let x,y
   for(let trial=0;;trial++){
    if(trial===200){
-    balls=slots.map(j=>{const [x,y]=grid(j);return {x:x+30*random()-15,y:y+30*random()-15,angle:random()*Math.PI*2,turn:0,wait:0}})
+    balls=slots.map(j=>{const [x,y]=grid(j);return {x:x+30*random()-15,y:y+30*random()-15,angle:random()*Math.PI*2,wait:0}})
     return
    }
    x=margin+random()*(800-2*margin)
    y=margin+random()*(800-2*margin)
    if(balls.every(b=>Math.hypot(x-b.x,y-b.y)>2*margin))break
   }
-  balls.push({x,y,angle:random()*Math.PI*2,turn:0,wait:0})
+  balls.push({x,y,angle:random()*Math.PI*2,wait:0})
  }
 }
 // Each ball steers and changes pace on its own clock.
 function advance(dt,random){
  const margin=radius()+7
- explore(dt,random)
  for(const b of balls){
+  if(b.travel!==undefined)b.travel-=dt
+  if(b.travel===undefined||b.travel<=0||Math.hypot(b.x-b.gx,b.y-b.gy)<46)route(b,random)
   b.wait-=dt
   if(b.wait<=0){
-   b.wait=.13+random()*.36
-   b.steer=(random()<.5?-1:1)*(1.4+random()*(2.7+level*.035))
-   b.cruise=(255+level*3.6)*(.82+.48*random())
+   b.wait=.23+random()*.55
+   b.cruise=(295+level*3.1)*(.82+.45*random())
    b.speed??=b.cruise
-   b.turn=b.steer*.45+b.turn*.55
+   b.swerve=(random()-.5)*.68
   }
-  b.turn+=(b.steer-b.turn)*(1-Math.exp(-12*dt))
   b.speed+=(b.cruise-b.speed)*(1-Math.exp(-7*dt))
-  if(b.goal){
-   const diff=Math.atan2(b.goal[1]-b.y,b.goal[0]-b.x)-b.angle
+  b.wave+=dt*(3.3+level*.034)
+  b.dodge-=dt
+  if(b.dodge<=0){
+   const dx=b.gx-b.x,dy=b.gy-b.y
+   const offset=(b.bend*Math.sin(b.wave)+b.swerve)*Math.min(1,Math.hypot(dx,dy)/245)
+   const diff=Math.atan2(dy,dx)+offset-b.angle
    const steer=Math.atan2(Math.sin(diff),Math.cos(diff))
-   b.angle+=(Math.max(-7,Math.min(7,steer*8))+b.turn*.42)*dt
-  }else b.angle+=b.turn*dt
+   b.angle+=Math.max(-9,Math.min(9,steer*10))*dt
+  }
   b.x+=Math.cos(b.angle)*b.speed*dt
   b.y+=Math.sin(b.angle)*b.speed*dt
  }
@@ -370,8 +379,13 @@ function advance(dt,random){
  function rebound(ball,normal){
   const offset=ball.angle-normal
   const reflected=Math.atan2(Math.sin(offset),-Math.cos(offset))
-  ball.angle=normal+Math.max(-1.22,Math.min(1.22,reflected*.8+(random()-.5)*.98))
+  // Glance past a blocker when the destination lies beyond it.
+  const goalOffset=Math.atan2(ball.gy-ball.y,ball.gx-ball.x)-normal
+  const sidestep=Math.cos(goalOffset)<-.2
+  ball.angle=normal+(sidestep?Math.sign(Math.sin(goalOffset))*(1.15+.39*random()):
+   Math.max(-1.22,Math.min(1.22,reflected*.8+(random()-.5)*.98)))
   ball.wait=0
+  ball.dodge=.08+random()*.15
  }
  // Resolve contacts in small steps. Reflect headings without losing speed.
  for(let pass=0;pass<20;pass++){
@@ -462,11 +476,16 @@ function start(slow){
  ranges.disabled=true
  if(!mode){
   scatter(random)
-  redirect=0
-  unvisited=[[0,0],[800,0],[0,800],[800,800]]
-  for(let i=3;i>0;i--){
-   const j=Math.floor(random()*(i+1))
-   ;[unvisited[i],unvisited[j]]=[unvisited[j],unvisited[i]]
+  const corners=[0,1,2,3]
+  for(const ball of balls){
+   if(!corners.length)break
+   const distances=corners.map(i=>Math.hypot(ball.x-(i&2?800:0),ball.y-(i&1?800:0))+random()*180)
+   const corner=corners.splice(distances.indexOf(Math.min(...distances)),1)[0]
+   route(ball,random)
+   const inset=()=>radius()+20+random()*36
+   ball.gx=corner&2?800-inset():inset()
+   ball.gy=corner&1?800-inset():inset()
+   ball.angle=Math.atan2(ball.gy-ball.y,ball.gx-ball.x)+(random()-.5)*1.3
   }
  }
  if(ranked)targets.push(ranked.initial)
@@ -547,7 +566,7 @@ board.onclick=e=>{
  const rect=board.getBoundingClientRect()
  const distances=slots.map((_,i)=>Math.hypot(...point(i).map((v,j)=>v-800*(j?e.clientY-rect.top:e.clientX-rect.left)/rect.width)))
  const nearest=Math.min(...distances)
- const i=nearest<(mode?360/cols:radius()+13)?distances.indexOf(nearest):-1
+ const i=nearest<(mode?360/cols:radius()+19)?distances.indexOf(nearest):-1
  if(i<0)return
  feedback('tap')
  const id=slots[i]
