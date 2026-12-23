@@ -36,11 +36,14 @@ function play(hit,slow=false){
    if(Math.abs(x-400)>205&&Math.abs(y-400)>205)visited|=1<<((x>400?2:0)+(y>400?1:0))
    if(!(Math.min(x,y,800-x,800-y)>=r+5))throw Error('edge')
    if(previous&&Math.hypot(x-previous[i][0],y-previous[i][1])<.001)throw Error('stall')
-   for(let j=0;j<i;j++)if(Math.hypot(x-balls[j].x,y-balls[j].y)<2*r+10)throw Error('overlap')
+
   })
   previous=slots.map(point)
  }
  for(let t=0;t<80000&&phase!=='pick';t+=80)cb(t)
+ if(!mode)balls.forEach(({x,y},i)=>{
+  for(let j=0;j<i;j++)if(Math.hypot(x-balls[j].x,y-balls[j].y)<2*radius()+10)throw Error('overlap at pick')
+ })
  if(!mode&&visited!==15)throw Error('missed corner '+level)
  draw=paint;draw()
  if(phase!=='pick'||new Set(slots).size!==n)throw Error('movement')

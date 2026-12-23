@@ -7,6 +7,16 @@ function measure(){
  Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
  globalThis.requestAnimationFrame=callback=>{frame=callback;return 1}
  draw=()=>{}
+ // Force a head-on crossing through exactly the same point.
+ load(0,0)
+ const marble=(x,angle)=>({x,y:400,angle,travel:5,wait:5,speed:300,cruise:300,dodge:5})
+ balls=[marble(250,0),marble(550,Math.PI)]
+ for(let tick=1;tick<=240;tick++){
+  advance(1/120,Math.random)
+  if(tick<=120&&balls.some((b,i)=>Math.abs(b.x-(i?550-tick*2.5:250+tick*2.5))>.001))throw Error('contact changed trajectory')
+ }
+ if(Math.cos(balls[0].angle)>0||Math.cos(balls[1].angle)<0)throw Error('missing wall bounce')
+ console.log('Head-on crossing and wall reflection passed')
  for(const stage of [0,2,6,25,59]){
   let all=0,crossings=0,marked=0,tracked=0
   for(let trial=0;trial<30;trial++){

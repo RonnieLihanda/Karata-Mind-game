@@ -372,44 +372,59 @@ function advance(dt,random){
    const steer=Math.atan2(Math.sin(diff),Math.cos(diff))
    b.angle+=Math.max(-9,Math.min(9,steer*10))*dt
   }
-  b.x+=Math.cos(b.angle)*b.speed*dt
-  b.y+=Math.sin(b.angle)*b.speed*dt
+  fly(b,dt,margin)
  }
- // Scatter outgoing directions within the free half-plane, away from tangency.
- function rebound(ball,normal){
-  const offset=ball.angle-normal
-  const reflected=Math.atan2(Math.sin(offset),-Math.cos(offset))
-  // Glance past a blocker when the destination lies beyond it.
-  const goalOffset=Math.atan2(ball.gy-ball.y,ball.gx-ball.x)-normal
-  const sidestep=Math.cos(goalOffset)<-.2
-  ball.angle=normal+(sidestep?Math.sign(Math.sin(goalOffset))*(1.15+.39*random()):
-   Math.max(-1.22,Math.min(1.22,reflected*.8+(random()-.5)*.98)))
-  ball.wait=0
-  ball.dodge=.08+random()*.15
- }
- // Resolve contacts in small steps. Reflect headings without losing speed.
- for(let pass=0;pass<20;pass++){
-  let contact=false
-  for(let i=0;i<n;i++){
-   const a=balls[i]
-   for(let j=i+1;j<n;j++){
-    const b=balls[j],dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy
-    if(d2>=4*margin*margin)continue
-    const d=Math.sqrt(d2),axis=Math.atan2(dy,dx)
-    const shift=margin-d/2+.01,x=Math.cos(axis)*shift,y=Math.sin(axis)*shift
-    a.x-=x;a.y-=y;b.x+=x;b.y+=y
-    if(Math.cos(a.angle-axis)>0)rebound(a,axis+Math.PI)
-    if(Math.cos(b.angle-axis)<0)rebound(b,axis)
-    contact=true
+}
+
+// Balls share the board but never apply forces to one another.
+function reflect(x,margin){
+ const width=800-2*margin
+ return 800-margin-Math.abs(((x-margin+2*width)%(2*width))-width)
+}
+function fly(b,dt,margin){
+ const x=b.x+Math.cos(b.angle)*b.speed*dt
+ const y=b.y+Math.sin(b.angle)*b.speed*dt
+ if(x<margin||x>800-margin){b.angle=Math.PI-b.angle;b.dodge=.22}
+ if(y<margin||y>800-margin){b.angle=-b.angle;b.dodge=.22}
+ b.x=reflect(x,margin)
+ b.y=reflect(y,margin)
+}
+
+// Reserve distinct stopping points before the final second. Only the
+// endpoints matter. The paths may intersect freely, even on the last leg.
+function planFinish(random){
+ const margin=radius()+7,ends=[]
+ for(const ball of balls){
+  let best
+  for(let i=0;i<320;i++){
+   const angle=ball.angle+(i?random()-.5:0)*Math.min(6.28,.45+i*.05)
+   const speed=i?ball.speed*(.78+random()*.29):ball.speed
+   const x=reflect(ball.x+Math.cos(angle)*speed,margin)
+   const y=reflect(ball.y+Math.sin(angle)*speed,margin)
+   let gap=Infinity
+   for(const other of ends)gap=Math.min(gap,Math.hypot(x-other.x,y-other.y))
+   if(!best||gap>best.gap)best={x,y,gap,angle,speed}
+   if(gap>=2*margin)break
+  }
+  // A dense group near a wall may exhaust the sampled headings.
+  // Try well-spaced destinations, including a return via the nearest wall.
+  if(best.gap<2*margin){
+   let cost=Infinity
+   const pitch=4*margin+1
+   for(let x=margin;x<=800-margin;x+=pitch){
+    for(let y=margin;y<=800-margin;y+=pitch){
+     if(ends.some(o=>Math.hypot(x-o.x,y-o.y)<2*margin))continue
+     const aim=x===margin&&ball.x<margin+1?2*(800-margin)-x:x
+     const speed=Math.hypot(aim-ball.x,y-ball.y)
+     if(speed<1||Math.abs(speed-ball.speed)>=cost)continue
+     cost=Math.abs(speed-ball.speed)
+     best={x,y,speed,angle:Math.atan2(y-ball.y,aim-ball.x)}
+    }
    }
   }
-  for(const a of balls){
-   const x=Math.max(margin,Math.min(800-margin,a.x)),y=Math.max(margin,Math.min(800-margin,a.y))
-   if((a.x-x)*Math.cos(a.angle)>0)rebound(a,x===margin?0:Math.PI)
-   if((a.y-y)*Math.sin(a.angle)>0)rebound(a,y===margin?Math.PI/2:-Math.PI/2)
-   a.x=x;a.y=y
-  }
-  if(!contact)break
+  ends.push(best)
+  ball.angle=best.angle
+  ball.speed=best.speed
  }
 }
 function point(i){return mode?grid(i):[balls[i].x,balls[i].y]}
@@ -512,15 +527,21 @@ function start(slow){
  function pick(){
   phase='pick';message.textContent='Choose '+count+'. Tap again to deselect.';action('Confirm',null);draw();if(ranked)rankedClock();else if(run)timedPick()
  }
- let simulated=0,shownSeconds=-1
+ let simulated=0,shownSeconds=-1,finishing=false
  function frame(now){
   elapsed+=last===null?0:Math.min(80,now-last);last=now
   if(phase==='show'&&elapsed>=2000){phase='move';elapsed=0}
   if(phase==='move'){
    if(!mode){
     const total=run?Math.min(14,5+Math.floor(run.round/3)):seconds[level],time=Math.min(total,elapsed/(slow?1600:1000))
-    const delta=time-simulated,parts=Math.ceil(delta*120)
+    const delta=Math.min(time,total-1)-simulated
+    const parts=Math.ceil(delta*120)
     for(let k=0;k<parts;k++)advance(delta/parts,random)
+    if(time>total-1){
+     if(!finishing){planFinish(random);finishing=true}
+     const dt=time-Math.max(simulated,total-1)
+     for(const b of balls)fly(b,dt,radius()+7)
+    }
     simulated=time
     bar.style.transform='scaleX('+(time/total)+')'
     if(time>=total)return pick()
