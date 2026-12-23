@@ -1,0 +1,4 @@
+{
+  "build": { "builder": "DOCKERFILE", "dockerfilePath": "Dockerfile" },
+  "deploy": { "healthcheckPath": "/", "healthcheckTimeout": 60, "numReplicas": 1 }
+}
