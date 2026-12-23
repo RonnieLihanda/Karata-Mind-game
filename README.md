@@ -28,3 +28,13 @@ Use Ranked Gold to create a public handle and store the generated private key in
 For a shared deployment run one server instance behind HTTPS with HOST=0.0.0.0, PORT set by the host and DB_PATH pointing to a private persistent volume. Back up SQLite separately. Serve only the server's allowlisted assets. Static previews cannot run the online features. Set rate limits at the proxy, particularly for account creation. Built-in request limits use the socket address and may group users behind a proxy.
 
 A challenge link looks up a player's current best. Play is asynchronous. Each correct round adds 100 points plus 10 for each preceding clear. Server timing allows two seconds beyond the eight-second choice countdown for latency. The server checks swaps, answer, timing and ticket reuse. Clients can still automate visible moves. Treat these as casual rankings only.
+
+## Version 8 · Cloudflare Workers and Supabase
+The cloud deployment uses the existing browser game and a new Worker. The Node server remains a separate local fallback. Only the generated public directory is uploaded as assets. Existing browser profiles are tied to their original origin. This release creates a fresh Supabase account store. It does not transfer V7 accounts, keys or ranked records.
+
+1. Use a dedicated Free Supabase project. Run supabase/migrations/202612230001_karata.sql once in its SQL editor. Check the project exposes public tables through the Data API. Leave email confirmation enabled. Default test email delivery is restricted to team addresses.
+2. Use a Workers Free account. In the Karata directory run node cloud/test.mjs and npx wrangler@4.173.1 login. Then run python3 cloud/publish.py in a private terminal. The script checks the build and account and prompts for the project URL and two keys from Supabase API settings. Verify the selected account before proceeding. Never commit credentials or include them in browser files.
+3. Set the Supabase Auth Site URL to the HTTPS Worker URL. Start with a team email. Confirm registration, sign in, upload a save, restore it on a second device, complete a Ranked Gold round and verify the top 20. Configure a suitable SMTP provider before opening public registration.
+4. Only the Worker has database access. Sessions stay in memory. Sign in again after expiry or reload. Cloud copies are manual. Leaderboard and friend challenges are asynchronous. Do not enable paid add-ons or cash prizes. Monitor free usage and keep independent backups.
+
+The automated Worker test simulates Auth and the Data API. It does not verify email delivery or a hosted deployment.

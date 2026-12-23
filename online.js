@@ -1,5 +1,5 @@
 // Loaded only by the same-origin game server.
-let account=null,busy=false
+let account=null,busy=false,emailAuth=false
 const friend=new URLSearchParams(location.search).get('beat')
 async function request(op,fields={},key=account?.key){
  const headers={'Content-Type':'application/json'}
@@ -25,12 +25,22 @@ function displayAccount(){
  }
 }
 function signOut(){
+ if(emailAuth&&account)request('logout').catch(()=>{})
  account=null
  displayAccount()
  statusText('Signed out.')
 }
 async function leaders(){
- const {rows,friend:target}=await request('leaders',{name:friend})
+ const {rows,friend:target,auth}=await request('leaders',{name:friend})
+ emailAuth=auth==='email'
+ if(emailAuth){
+  ui('email').hidden=false
+  ui('authHint').textContent='Register with a public name, email and password. Returning players only need email and password.'
+  ui('secret').placeholder='Password · 12+ characters'
+  ui('secret').setAttribute('aria-label','Password')
+  ui('register').textContent='Register'
+  ui('login').append(ui('register'),ui('signIn'))
+ }
  ui('top').replaceChildren()
  for(const row of rows){
   const line=document.createElement('li')
@@ -48,7 +58,19 @@ async function task(fn){
  finally{busy=false;ui('lobby').inert=false}
 }
 function bind(id,fn){ui(id).onclick=()=>task(fn)}
+async function authenticate(op){
+ const fields={name:ui('publicName').value.trim(),email:ui('email').value.trim(),password:ui('secret').value}
+ ui('secret').value=''
+ const result=await request(op,fields)
+ if(result.confirm)return statusText('Check your email for confirmation, then sign in here.')
+ account=result
+ ui('email').value=''
+ ui('publicName').value=''
+ displayAccount()
+ statusText('Signed in · Cloud save version '+account.version)
+}
 bind('register',async()=>{
+ if(emailAuth)return authenticate('register')
  const result=await request('register',{name:ui('publicName').value.trim()})
  account={...result,best:0}
  displayAccount()
@@ -58,6 +80,7 @@ bind('register',async()=>{
  statusText('Save this private sign-in key now. It cannot be recovered.')
 })
 bind('signIn',async()=>{
+ if(emailAuth)return authenticate('login')
  const key=ui('secret').value.trim()
  if(!key)throw Error('Enter your account key.')
  account={...await request('login',{},key),key}
@@ -130,10 +153,10 @@ async function rankedAnswer(slot){
  }
 }
 if(location.protocol==='https:'||['localhost','127.0.0.1'].includes(location.hostname)){
- request('leaders',{name:friend}).then(()=>{
+ leaders().then(()=>{
   ui('online').hidden=false
   ui('online').open=!!friend
   displayAccount()
-  return leaders()
+
  }).catch(()=>{})
 }

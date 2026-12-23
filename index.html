@@ -57,7 +57,8 @@ summary{cursor:pointer;padding:4px;font-weight:bold}
 <input id="playerName" maxlength="18" placeholder="Player name" aria-label="Player name"><div class="row"><button id="rename">Rename current</button><button id="addPlayer">Add player</button></div><span id="playerError" role="status"></span></div>
 <details class="panel" id="online" hidden><summary>Ranked Gold · Online</summary>
 <p id="challenge"></p>
-<div id="login"><small>Your player name and ranked best are public. Keep your account key private.</small>
+<div id="login"><small id="authHint">Your player name and ranked best are public. Keep your account key private.</small>
+<input id="email" type="email" hidden placeholder="Email address" autocomplete="email" aria-label="Email address">
 <input id="publicName" aria-label="Public name" placeholder="Public name" maxlength="18"><button id="register">Create account</button>
 <input id="secret" type="password" aria-label="Sign-in key" placeholder="Private account key"><button id="signIn">Sign in</button></div>
 <div id="connected" hidden><b id="handle"></b><code id="newKey" hidden></code><button id="savedKey" hidden>I saved my key · Hide it</button>
