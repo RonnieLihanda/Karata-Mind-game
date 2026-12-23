@@ -34,7 +34,7 @@ assert((await call({...creds,op:'register'})).confirm)
 assert.equal((await call({...creds,op:'login'})).name,'Alice')
 await call({...creds,email:'bob@example.test',name:'Bob',op:'login'})
 await assert.rejects(call({op:'restore'},'invalid'))
-const data={wins:10,stars:{},tokens:2,open:[1,1],loss:{},best:99999}
+const data={wins:10,stars:{},tokens:2,open:[1,1],loss:{},best:99999,claimDay:100,claimStep:3,weeks:1,memoryWins:60,oddWins:15,sequenceWins:22,speedBest:35}
 const upload={op:'save',data,version:0}
 const both=await Promise.allSettled([call(upload),call(upload)])
 assert.equal(both.filter(x=>x.status==='fulfilled').length,1)

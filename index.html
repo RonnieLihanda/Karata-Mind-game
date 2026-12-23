@@ -140,6 +140,40 @@ body[data-theme="2"]{--accent:#c398ff}
 .active,#go,#rankedStart,#signIn{color:#131319}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.collection{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:14px}
+.mini{padding:20px 14px;text-align:left;background:var(--surface);border-radius:22px;font-size:17px;box-shadow:0 2px 6px #1c224504}
+.mini svg{width:46px;height:46px;fill:white;padding:9px;border-radius:15px;margin-bottom:14px;background:linear-gradient(140deg,#54dec4,#007879)}
+#odd svg{background:linear-gradient(140deg,#ff9687,#cf2851)}
+#sequence svg{background:linear-gradient(140deg,#b796ff,#5826ce)}
+#speed svg{background:linear-gradient(140deg,#62c7ff,#1340cc)}
+.mini small{margin-top:5px}
+.bonus{padding:12px 18px 18px}
+.bonus b,.bonus button{font-size:16px}
+#collect,#advanceGame{background:var(--accent);color:var(--surface)}
+#week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:12px 0}
+#week span{border-radius:12px;text-align:center;font-weight:650;padding:9px 0;background:var(--soft);font-size:14px}
+#week .earned{color:var(--accent)}
+#week .today{outline:2px solid var(--accent)}
+#medals{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#medals div{border-radius:16px;background:var(--soft);padding:12px;font-weight:600}
+#medals .earned{background:#f1b72b24}
+#medals small{margin-top:5px}
+body:has(#arcade:not([hidden])) .account{display:none}
+#arcade{max-width:480px;margin:12px auto;text-align:center}
+#arcade h1{font-size:29px}
+#arcadeInfo{font-variant-numeric:tabular-nums}
+#timeTrack{height:5px;border-radius:8px;overflow:hidden;background:var(--soft)}
+#timeBar{height:100%;transform-origin:left;background:var(--accent)}
+#prompt,#outcome{min-height:42px;display:grid;place-items:center;font-weight:550;margin:10px 0}
+#prompt{font-size:19px}
+#cells{display:grid;gap:5px;width:min(100%,max(270px,100svh - 370px));margin:auto;aspect-ratio:1;touch-action:manipulation}
+#cells button{display:grid;place-items:center;background:linear-gradient(140deg,#263b67,#152441);color:white;min-height:0;padding:0;border-radius:18%;font-size:clamp(18px,5vw,28px);font-variant-numeric:tabular-nums;box-shadow:inset 0 1px #ffffff40}
+#cells button:disabled{opacity:1}
+#cells button.lit{background:#6eedda;color:#082c42}
+#cells button.error{background:#cf3151;color:#fff}
+#cells svg{width:70%;height:auto;pointer-events:none}
+#advanceGame,#replayGame{width:100%;margin-bottom:8px;font-size:17px}
+@media(max-width:760px){.collection{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.mini{font-size:clamp(14px,4vw,17px);padding:15px 12px}.mini svg{width:40px;height:40px;margin-bottom:10px}}
 </style>
 <main><header><button id="homeBtn" aria-label="Karata home">Karata</button><b id="wallet"></b>
 <details class="account" id="preferences"><summary aria-label="Players and settings"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h5m4 0h7M4 17h10m4 0h2"/><circle cx="10" cy="7" r="2.5"/><circle cx="16" cy="17" r="2.5"/></svg></summary>
@@ -206,6 +240,15 @@ body[data-theme="2"]{--accent:#c398ff}
 </g></svg>
 <strong>Survival</strong><small id="survivalLabel"></small><span class="playCircle"><svg aria-hidden="true" width="14" height="16" viewBox="0 0 14 16"><path d="M1 2Q1 0 3 1L13 7Q14 8 13 9L3 15Q1 16 1 14Z" fill="currentColor"/></svg></span></button>
 </div>
+<div class="collection">
+<button id="memory" class="mini"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 6h15v15H6zM27 27h15v15H27z"/><path opacity=".45" d="M27 6h15v15H27zM6 27h15v15H6z"/></svg><strong>Memory Grid</strong><small id="label0"></small></button>
+<button id="odd" class="mini"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="13" cy="13" r="8"/><circle cx="13" cy="35" r="8"/><circle cx="35" cy="35" r="8"/><path d="M35 2l10 11-10 11-10-11z" fill="#ffeba7"/></svg><strong>Find the Odd One</strong><small id="label1"></small></button>
+<button id="sequence" class="mini"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 34L23 10l14 25" stroke="white" fill="none" stroke-width="4"/><circle cx="10" cy="34" r="7"/><circle cx="23" cy="10" r="7"/><circle cx="37" cy="35" r="7"/></svg><strong>Sequence Master</strong><small id="label2"></small></button>
+<button id="speed" class="mini"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M29 2L7 28h14l-3 18 23-27H27z"/></svg><strong>Speed Challenge</strong><small id="label3"></small></button>
+</div>
+<section class="panel bonus"><div class="row"><b>Daily rewards</b><button id="collect"></button></div>
+<div id="week"></div><small id="rewardStatus" role="status"></small></section>
+<details class="panel"><summary id="medalTitle">Badges</summary><div id="medals"></div></details>
 <section class="daily"><span class="symbol"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="4"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/></svg></span><div><b>Daily challenge</b><small id="goal"></small></div><button id="daily"></button></section>
 <details class="panel" id="online" hidden><summary><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>Ranked Gold · Online</summary>
 <p id="challenge"></p>
@@ -219,9 +262,19 @@ body[data-theme="2"]{--accent:#c398ff}
 <a id="invite" hidden target="_blank" rel="noopener noreferrer">Challenge via WhatsApp</a></div>
 <div id="onlineStatus" role="status"></div><ol id="top"></ol><button id="refresh">Refresh scores</button></details>
 <details class="panel"><summary><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19v-6m7 6V5m7 14V9" stroke-width="3"/></svg>Survival scores</summary><ol id="ranking"></ol><a id="shareScore" target="_blank" rel="noopener noreferrer">Challenge a friend on WhatsApp</a></details>
-<footer>Karata v11 · 60 levels per game</footer>
-</section><section id="play" hidden>
+<footer>Karata v12 · 6 games + Survival</footer>
+</section><section id="arcade" hidden>
+<h1 id="arcadeTitle"></h1>
+<div class="row"><select id="stage" aria-label="Choose level"></select><b id="arcadeInfo"></b></div>
+<div id="timeTrack"><div id="timeBar"></div></div>
+<p id="prompt" role="status"></p>
+<div id="cells"></div>
+<p id="outcome" aria-live="polite"></p>
+<button id="advanceGame"></button>
+<button id="replayGame" hidden>Play again</button>
+</section>
+<section id="play" hidden>
 <div id="navPanel"><nav><button>Track the Balls</button><button>Follow the Gold</button></nav>
 <select aria-label="Level range" id="ranges"></select><div id="levels"></div></div><div id="meter"><div id="bar"></div></div><canvas width="800" height="800"></canvas>
 <p id="message" aria-live="polite"></p><button id="go"></button><div class="tools"><button id="secondary" hidden></button><button id="practice" hidden>Slow practice · no rewards</button></div><small id="note">v7 · Every win earns 100 points and 1 token</small></section></main>
-<script src="game.js?v=11"></script><script src="online.js?v=11"></script></html>
+<script src="game.js?v=12"></script><script src="online.js?v=12"></script></html>

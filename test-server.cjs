@@ -7,7 +7,7 @@ assert.throws(()=>api({op:'register',name:'mali'}))
 const other=api({op:'register',name:'Max'})
 assert.throws(()=>api({op:'login'},'bad'))
 assert.equal(api({op:'login'},key).name,'Mali')
-const save={op:'save',version:0,data:{open:[5,2],wins:10,stars:{},loss:{},tokens:5,survival:99999}}
+const save={op:'save',version:0,data:{open:[5,2],wins:10,stars:{},loss:{},tokens:5,survival:99999,claimDay:100,claimStep:3,weeks:1,memoryWins:60,oddWins:15,sequenceWins:22,speedBest:35}}
 assert.equal(api(save,key).version,1)
 assert.throws(()=>api(save,key))
 assert.throws(()=>api({op:'restore'},other.key))

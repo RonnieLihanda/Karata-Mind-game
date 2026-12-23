@@ -38,3 +38,11 @@ The cloud deployment uses the existing browser game and a new Worker. The Node s
 4. Only the Worker has database access. Sessions stay in memory. Sign in again after expiry or reload. Cloud copies are manual. Leaderboard and friend challenges are asynchronous. Do not enable paid add-ons or cash prizes. Monitor free usage and keep independent backups.
 
 The automated Worker test simulates Auth and the Data API. It does not verify email delivery or a hosted deployment.
+
+## Version 12 · New games and rewards
+
+Memory Grid, Find the Odd One and Sequence Master each have 60 levels. A win opens the next level automatically. Speed Challenge lasts 60 seconds. Every wrong tap removes two seconds. Reach ten correct picks to win. All four modes award 100 points and one token per win and count toward your win streak. Classic level stars and the ranked leaderboard stay separate.
+
+Claim one daily reward per local calendar day. A consecutive week pays 1, 1, 2, 2, 3, 3 and 5 tokens. A missed day starts a new cycle. Badges are based on saved achievements and have no cash value. These local rewards use the device clock. Cloud backup and restore remain manual. Deploy the Worker and assets together so the backup validator preserves the new fields. No database migration is needed.
+
+Run node test-arcade.cjs for the new game modes and reward checks, plus node test.cjs, node test-motion.cjs, node test-server.cjs, node test-online.cjs and node cloud/test.mjs.

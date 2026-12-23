@@ -9,10 +9,12 @@ function check(ok,message='Invalid request'){
 }
 function validate(d){
  check(d&&Array.isArray(d.open)&&d.open.length===2&&d.open.every(x=>Number.isInteger(x)&&x>=1&&x<=60))
- for(const k of ['wins','tokens','best','survival','day','streak','theme']){
+ for(const k of ['wins','tokens','best','survival','day','streak','theme','memoryWins','oddWins','sequenceWins','speedBest','claimDay','claimStep','weeks']){
   if(k==='wins'||k==='tokens'||k in d)check(Number.isSafeInteger(d[k])&&d[k]>=0)
  }
  check((d.theme||0)<=2)
+ check((d.claimDay===undefined)===(d.claimStep===undefined)&&(d.claimStep||0)<7)
+ for(const k of ['memoryWins','oddWins','sequenceWins'])check((d[k]||0)<=60)
  for(const k of ['stars','loss']){
   check(d[k]&&typeof d[k]==='object'&&!Array.isArray(d[k]))
   for(const [key,value] of Object.entries(d[k])){
@@ -20,7 +22,7 @@ function validate(d){
    check(k==='stars'?value===true:Number.isSafeInteger(value)&&value>=0)
   }
  }
- return Object.fromEntries(Object.entries(d).filter(([k])=>['open','stars','loss','wins','tokens','best','survival','day','streak','theme','Sound','Music','Haptics'].includes(k)))
+ return Object.fromEntries(Object.entries(d).filter(([k])=>['open','stars','loss','wins','tokens','best','survival','day','streak','theme','memoryWins','oddWins','sequenceWins','speedBest','claimDay','claimStep','weeks','Sound','Music','Haptics'].includes(k)))
 }
 function backend(file,now=Date.now){
  const db=new DatabaseSync(file)

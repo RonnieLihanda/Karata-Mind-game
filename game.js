@@ -153,6 +153,7 @@ function theme(){
  document.body.dataset.theme=data.theme||0
 }
 function lobby(){
+ closeArcade()
  ranked=null
  run=null
  ui('navPanel').hidden=false
@@ -160,7 +161,7 @@ function lobby(){
  phase='home';paused=false
  ui('lobby').hidden=false;ui('play').hidden=true
  ui('homeBtn').textContent='Karata'
- save();theme();profileMenu()
+ save();theme();profileMenu();showBonuses()
  ui('stats').textContent='Streak '+(data.streak||0)+'  ·  Best '+(data.best||0)
  ;['ballLabel','goldLabel'].forEach((id,i)=>ui(id).textContent='Level '+data.open[i]+' of 60')
  const day=dayNumber(),done=data.day===day
@@ -635,4 +636,269 @@ function finish(){
  }else action(training?'Play for rewards':win?'Play again':'Retry',replay)
 }
 modes.forEach((b,i)=>b.onclick=()=>load(i,data.open[i]-1))
+// Rewards and badges are local to each player and included in manual backups.
+const extras=['Memory Grid','Find the Odd One','Sequence Master','Speed Challenge']
+const fields=['memoryWins','oddWins','sequenceWins','speedBest']
+const gifts=[1,1,2,2,3,3,5]
+function rewardDay(today){
+ if(data.claimDay===today)return data.claimStep
+ return data.claimDay===today-1?(data.claimStep+1)%7:0
+}
+function claim(today=dayNumber()){
+ if(data.claimDay>=today)return false
+ data.claimStep=rewardDay(today)
+ data.claimDay=today
+ data.tokens+=gifts[data.claimStep]
+ if(data.claimStep===6)data.weeks=(data.weeks||0)+1
+ save()
+ return true
+}
+function badges(){
+ return [
+ ['First star','Clear a classic level',Object.keys(data.stars).length>0],
+ ['On a roll','Win five in a row',data.best>=5],
+ ['Steady hand','Score 500 in Survival',data.survival>=500],
+ ['Full week','Claim seven days running',data.weeks>0],
+ ['Snapshot','Clear Memory Grid 5',data.memoryWins>=5],
+ ['Sharp eye','Clear Odd One 5',data.oddWins>=5],
+ ['In rhythm','Clear Sequence 5',data.sequenceWins>=5],
+ ['Lightning','Reach 20 in Speed',data.speedBest>=20]
+ ]
+}
+function showBonuses(){
+ fields.forEach((field,i)=>{
+  ui('label'+i).textContent=i===3?'60s · Best '+(data[field]||0):'Level '+Math.min(60,(data[field]||0)+1)+' of 60'
+ })
+ const today=dayNumber(),claimed=data.claimDay>=today,index=rewardDay(today)
+ ui('collect').disabled=claimed
+ ui('collect').textContent=claimed?'Claimed':'Claim +'+gifts[index]+' ◉'
+ ui('week').replaceChildren()
+ gifts.forEach((amount,i)=>{
+  const el=document.createElement('span')
+  const done=i<index||(i===index&&claimed)
+  el.textContent=done?'✓':'+'+amount
+  el.className=done?'earned':i===index?'today':''
+  el.setAttribute('aria-label','Day '+(i+1)+' · '+amount+' tokens'+(done?' claimed':''))
+  ui('week').append(el)
+ })
+ ui('rewardStatus').textContent='Day '+(index+1)+' of 7 · '+(claimed?'Come back tomorrow.':'Claim daily to keep your streak.')
+ const items=badges()
+ ui('medalTitle').textContent='Badges · '+items.filter(x=>x[2]).length+' of '+items.length
+ ui('medals').replaceChildren()
+ for(const [title,task,earned] of items){
+  const item=document.createElement('div'),hint=document.createElement('small')
+  item.className=earned?'earned':''
+  item.textContent=(earned?'🏅 ':'◇ ')+title
+  hint.textContent=task
+  item.append(hint);ui('medals').append(item)
+ }
+}
+ui('collect').onclick=()=>{
+ if(claim())feedback('win')
+ showBonuses()
+}
+let arcade=null
+function closeArcade(){
+ if(arcade)cancelAnimationFrame(arcade.frame)
+ arcade=null
+ ui('arcade').hidden=true
+}
+function openArcade(i,stage){
+ closeArcade()
+ const max=i===3?1:Math.min(60,(data[fields[i]]||0)+1)
+ const a=arcade={i,stage:stage||max,state:'ready',cells:[],answers:[],picked:[],score:0}
+ ui('preferences').open=false
+ ui('lobby').hidden=true
+ ui('play').hidden=true
+ ui('arcade').hidden=false
+ ui('homeBtn').textContent='‹ Home'
+ ui('arcadeTitle').textContent=extras[i]
+ ui('arcadeInfo').textContent=i===3?'Best '+(data.speedBest||0):'Cleared '+(data[fields[i]]||0)+' / 60'
+ const select=ui('stage')
+ select.replaceChildren()
+ select.hidden=i===3;select.disabled=false
+ for(let j=1;j<=max;j++){
+  const opt=document.createElement('option')
+  opt.value=j;opt.textContent='Level '+j;select.append(opt)
+ }
+ select.value=a.stage
+ select.onchange=()=>openArcade(i,Number(select.value))
+ ui('prompt').textContent=['Remember the lit tiles.','Tap the symbol facing a different way.','Repeat the flashes in order.','Tap the requested number.'][i]
+ ui('outcome').textContent=['Select the same tiles after they fade.','One pick before time runs out.','A tile can flash more than once.','60 seconds · Wrong taps cost 2s. Score 10 to win.'][i]
+ ui('replayGame').hidden=true
+ ui('timeBar').style.transform='scaleX(1)'
+ a.side=i===3?3:i===2?3+Math.floor((a.stage-1)/30):Math.min(5,3+Math.floor((a.stage-1)/15))
+ const panel=ui('cells')
+ panel.replaceChildren()
+ panel.style.gridTemplateColumns='repeat('+a.side+',1fr)'
+ panel.style.gridTemplateRows='repeat('+a.side+',1fr)'
+ for(let k=0;k<a.side*a.side;k++){
+  const cell=document.createElement('button')
+  cell.disabled=true;cell.textContent=i===3?k+1:''
+  cell.setAttribute('aria-label','Tile '+(k+1))
+  cell.onclick=()=>takeTile(a,k)
+  a.cells.push(cell);panel.append(cell)
+ }
+ arcadeAction('Start',()=>beginArcade(a))
+}
+function arcadeAction(text,fn){
+ const btn=ui('advanceGame')
+ btn.disabled=!fn;btn.onclick=fn;btn.textContent=text
+}
+function shuffled(size){
+ const list=Array.from({length:size},(_,i)=>i)
+ for(let j=size-1;j>0;j--){
+  const k=Math.floor(Math.random()*(j+1))
+  ;[list[j],list[k]]=[list[k],list[j]]
+ }
+ return list
+}
+function timed(a,duration,render,done){
+ a.end=performance.now()+duration
+ function tick(){
+  if(a!==arcade||a.state==='done')return
+  const left=a.end-performance.now()
+  ui('timeBar').style.transform='scaleX('+Math.max(0,left/duration)+')'
+  if(left<=0)return done()
+  render(left)
+  a.frame=requestAnimationFrame(tick)
+ }
+ tick()
+}
+function unlockTiles(a){
+ a.state='pick'
+ a.cells.forEach(c=>{c.disabled=false;c.className='';c.textContent=''})
+ ui('timeBar').style.transform='scaleX(1)'
+}
+function speedPuzzle(a){
+ const values=shuffled(a.cells.length)
+ a.answers=[Math.floor(Math.random()*values.length)]
+ a.cells.forEach((c,k)=>{c.textContent=values[k]+1;c.setAttribute('aria-label',String(values[k]+1))})
+ ui('prompt').textContent='Tap '+(values[a.answers[0]]+1)
+}
+function beginArcade(a){
+ if(a!==arcade||a.state!=='ready')return
+ ui('stage').disabled=true
+ ui('outcome').textContent=''
+ a.state='preview'
+ const size=a.cells.length
+ const order=shuffled(size)
+ const difficulty=a.stage-1
+ if(a.i===0){
+  a.answers=order.slice(0,3+Math.floor(difficulty/6))
+  a.answers.forEach(i=>{a.cells[i].className='lit';a.cells[i].textContent='◆'})
+  arcadeAction('Memorize…',null)
+  timed(a,2400-15*difficulty,()=>{},()=>{
+   unlockTiles(a)
+   ui('prompt').textContent='Find '+a.answers.length+' tiles in any order.'
+   arcadeAction('Confirm · 0 / '+a.answers.length,null)
+  })
+ }else if(a.i===1){
+  unlockTiles(a)
+  a.answers=[order[0]]
+  const angle=Math.floor(Math.random()*8)*45
+  const tilt=(Math.random()<.5?-1:1)*(90-60*difficulty/59)
+  a.cells.forEach((c,k)=>{
+   const direction=angle+(k===order[0]?tilt:0)
+   c.innerHTML='<svg viewBox="0 0 60 60" aria-hidden="true"><g transform="rotate('+direction+' 30 30)"><circle cx="30" cy="30" r="24" fill="none" stroke="#8ddaff" stroke-width="5"/><path d="M30 10L44 38L30 32L16 38Z" fill="#fff"/></g></svg>'
+   c.setAttribute('aria-label','Direction '+Math.round(direction)+' degrees')
+  })
+  arcadeAction('Choose one',null)
+  timed(a,9000-95*difficulty,left=>ui('arcadeInfo').textContent=Math.ceil(left/1000)+'s',()=>endArcade(a,false))
+ }else if(a.i===2){
+  const step=790-6*difficulty
+  a.answers=Array.from({length:3+Math.floor(difficulty/6)},()=>Math.floor(Math.random()*size))
+  let previous=-1
+  arcadeAction('Watch…',null)
+  timed(a,step*a.answers.length,left=>{
+   const elapsed=step*a.answers.length-left
+   const index=Math.floor(elapsed/step)
+   if(previous!==index){
+    previous=index
+    ui('prompt').textContent='Watch · '+(index+1)+' / '+a.answers.length
+    if(data.Sound)tone(300+a.answers[index]*40)
+   }
+   a.cells.forEach((c,k)=>{c.className=k===a.answers[index]&&elapsed%step<step*.71?'lit':''})
+  },()=>{
+   unlockTiles(a)
+   ui('prompt').textContent='Repeat the pattern.'
+   arcadeAction('0 / '+a.answers.length,null)
+  })
+ }else{
+  unlockTiles(a);speedPuzzle(a)
+  arcadeAction('Score · 0',null)
+  timed(a,60000,left=>ui('arcadeInfo').textContent=Math.ceil(left/1000)+'s',()=>endArcade(a,a.score>=10))
+ }
+}
+function takeTile(a,k){
+ if(a!==arcade||a.state!=='pick')return
+ if((a.i===1||a.i===3)&&performance.now()>=a.end)return endArcade(a,a.score>=10)
+ const c=a.cells[k]
+ if(a.i===0){
+  if(a.picked.includes(k))a.picked=a.picked.filter(v=>v!==k)
+  else if(a.picked.length<a.answers.length)a.picked.push(k)
+  c.className=a.picked.includes(k)?'lit':''
+  c.textContent=c.className?'◆':''
+  arcadeAction('Confirm · '+a.picked.length+' / '+a.answers.length,a.picked.length===a.answers.length?
+   ()=>endArcade(a,a.picked.every(v=>a.answers.includes(v))):null)
+ }else if(a.i===1){
+  a.picked=[k]
+  return endArcade(a,k===a.answers[0])
+ }else if(a.i===2){
+  a.picked.push(k)
+  if(k!==a.answers[a.picked.length-1])return endArcade(a,false)
+  if(a.picked.length===a.answers.length)return endArcade(a,true)
+  a.cells.forEach(cell=>{cell.className='';cell.textContent=''})
+  c.className='lit';c.textContent=a.picked.length
+  arcadeAction(a.picked.length+' / '+a.answers.length,null)
+ }else{
+  if(k!==a.answers[0]){
+   a.end-=2000
+   ui('outcome').textContent='Miss · −2 seconds'
+   feedback('miss')
+   if(performance.now()>=a.end)endArcade(a,a.score>=10)
+   return
+  }
+  a.score++
+  ui('outcome').textContent=''
+  arcadeAction('Score · '+a.score,null)
+  speedPuzzle(a)
+ }
+ feedback('tap')
+}
+function endArcade(a,win){
+ if(a!==arcade||a.state==='done')return
+ a.state='done'
+ cancelAnimationFrame(a.frame)
+ a.cells.forEach((c,k)=>{
+  c.disabled=true
+  if(a.i<3){
+   c.className=a.answers.includes(k)?'lit':a.picked.includes(k)?'error':''
+   if(a.i===2)c.textContent=k+1
+   if(a.i===0)c.textContent=a.answers.includes(k)?'◆':a.picked.includes(k)?'×':''
+  }
+ })
+ const before=badges()
+ const field=fields[a.i]
+ if(a.i===3)data.speedBest=Math.max(a.score,data.speedBest||0)
+ else if(win)data[field]=Math.max(a.stage,data[field]||0)
+ if(win){data.wins++;data.tokens++}
+ data.streak=win?(data.streak||0)+1:0
+ data.best=Math.max(data.best||0,data.streak)
+ const earned=badges().filter((b,i)=>b[2]&&!before[i][2])
+ save();feedback(win?'win':'miss')
+ ui('prompt').textContent=a.i===3?'Time! Score '+a.score+' · Best '+data.speedBest:win?'Level cleared!':'Try again'
+ const hint=a.i===2?'Pattern '+a.answers.map(v=>v+1).join(' → '):a.i===3?'Score 10 to win.':'Correct tiles are highlighted.'
+ ui('outcome').textContent=(win?'+100 pts · +1 token':hint)+earned.map(b=>' · '+b[0]+' badge').join('')
+ const next=win&&a.i!==3&&a.stage<60
+ const replay=()=>{openArcade(a.i,a.stage);beginArcade(arcade)}
+ arcadeAction(next?'Next level':win?'Play again':'Retry',next?()=>openArcade(a.i,a.stage+1):replay)
+ ui('replayGame').hidden=!next
+ ui('replayGame').onclick=replay
+}
+;['memory','odd','sequence','speed'].forEach((id,i)=>ui(id).onclick=()=>openArcade(i))
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&phase==='home'&&!arcade)showBonuses()
+})
+
 lobby()
